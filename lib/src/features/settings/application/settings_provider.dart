@@ -1,0 +1,55 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
+
+import '../data/settings_repository.dart';
+import '../domain/user_settings.dart';
+
+final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
+  final box = Hive.box('settings');
+  return SettingsRepository(box);
+});
+
+final settingsProvider =
+    NotifierProvider<SettingsNotifier, UserSettings>(SettingsNotifier.new);
+
+class SettingsNotifier extends Notifier<UserSettings> {
+  @override
+  UserSettings build() {
+    final repo = ref.watch(settingsRepositoryProvider);
+    return repo.load();
+  }
+
+  /// Toggle a single event category on or off.
+  Future<void> toggleCategory(EventCategory category) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    final current = Set<EventCategory>.from(state.enabledCategories);
+    if (current.contains(category)) {
+      current.remove(category);
+    } else {
+      current.add(category);
+    }
+    state = state.copyWith(enabledCategories: current);
+    await repo.save(state);
+  }
+
+  /// Update minimum altitude threshold.
+  Future<void> setMinimumAltitude(double altitude) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(minimumAltitude: altitude);
+    await repo.save(state);
+  }
+
+  /// Update limiting magnitude.
+  Future<void> setLimitingMagnitude(double magnitude) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(limitingMagnitude: magnitude);
+    await repo.save(state);
+  }
+
+  /// Update notification lead times.
+  Future<void> setNotificationLeadMinutes(List<int> minutes) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(notificationLeadMinutes: minutes);
+    await repo.save(state);
+  }
+}
