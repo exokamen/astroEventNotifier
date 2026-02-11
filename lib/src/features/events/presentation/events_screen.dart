@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/domain/user_settings.dart';
 import '../application/events_provider.dart';
 import '../domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
@@ -134,8 +135,8 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Set your location and events will appear here.\n'
-              'Event computation is coming in the next update!',
+              'Set your location in Settings to see\n'
+              'upcoming astronomical events for your area.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context)
@@ -173,17 +174,35 @@ class _EventCard extends StatelessWidget {
   }
 
   Widget _categoryIcon(dynamic category) {
-    // Will be expanded in Phase 2 with proper icons per category
-    return const CircleAvatar(
-      child: Icon(Icons.star, size: 18),
-    );
+    final IconData icon;
+    switch (category) {
+      case EventCategory.lunarPhases:
+        icon = Icons.nightlight_round;
+      case EventCategory.meteorShowers:
+        icon = Icons.grain;
+      case EventCategory.planetRiseSet:
+        icon = Icons.public;
+      case EventCategory.issPasses:
+        icon = Icons.satellite_alt;
+      case EventCategory.eclipses:
+        icon = Icons.lens_blur;
+      default:
+        icon = Icons.star;
+    }
+    return CircleAvatar(child: Icon(icon, size: 18));
   }
 
   String _formatDateTime(DateTime dt) {
     final now = DateTime.now();
     final diff = dt.difference(now);
+    final time = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
-    if (diff.inDays > 1) return 'in ${diff.inDays}d';
+    if (diff.inDays > 7) {
+      const months = ['', 'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return '${months[dt.month]} ${dt.day}\n$time';
+    }
+    if (diff.inDays > 1) return 'in ${diff.inDays}d\n$time';
+    if (diff.inDays == 1) return 'Tomorrow\n$time';
     if (diff.inHours > 1) return 'in ${diff.inHours}h';
     if (diff.inMinutes > 1) return 'in ${diff.inMinutes}m';
     return 'now';

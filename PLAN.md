@@ -37,6 +37,16 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
 18. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
 19. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
 20. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
+21. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
+    - Background: true black (`#000000`)
+    - Primary text & icons: deep red (`#CC0000`) at full opacity
+    - Secondary text: dim red (`#880000`)
+    - Cards/surfaces: very dark gray (`#0A0A0A`) with subtle dark-red borders
+    - Accent/interactive elements: muted red (`#AA0000`)
+    - No white, blue, or bright colors anywhere — including splash effects, scrollbars, and the system navigation bar
+    - Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
+    - All charts, icons, and the future sky map must respect the red-only palette
+    - Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
 
 ---
 

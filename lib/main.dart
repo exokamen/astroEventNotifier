@@ -13,6 +13,9 @@ void main() async {
   // Open settings box
   await Hive.openBox('settings');
 
+  // Swiss Ephemeris is initialized lazily via ephemerisInitProvider
+  // when the first provider that depends on it is read.
+
   runApp(
     const ProviderScope(
       child: AstroApp(),
