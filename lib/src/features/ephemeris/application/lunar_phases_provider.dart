@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../events/application/selected_date_provider.dart';
 import '../../events/domain/astro_event.dart';
 import '../../settings/domain/user_settings.dart';
 import 'ephemeris_provider.dart';
@@ -15,9 +16,10 @@ class LunarPhasesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   AsyncValue<List<AstroEvent>> build() {
     // Wait for ephemeris to be ready, then compute.
     final initState = ref.watch(ephemerisInitProvider);
+    final startDate = ref.watch(selectedDateProvider);
     return initState.when(
       data: (_) {
-        _compute();
+        _compute(startDate);
         return const AsyncValue.loading();
       },
       loading: () => const AsyncValue.loading(),
@@ -25,11 +27,10 @@ class LunarPhasesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
     );
   }
 
-  Future<void> _compute() async {
+  Future<void> _compute(DateTime startDate) async {
     try {
       final service = ref.read(ephemerisServiceProvider);
-      final now = DateTime.now().toUtc();
-      final phases = service.upcomingLunarPhases(now, count: 8);
+      final phases = service.upcomingLunarPhases(startDate, count: 8);
 
       final events = phases.map((p) {
         final illumPct = (p.illumination * 100).toStringAsFixed(0);
@@ -51,5 +52,5 @@ class LunarPhasesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   }
 
   /// Force recomputation.
-  Future<void> refresh() => _compute();
+  Future<void> refresh() => _compute(ref.read(selectedDateProvider));
 }

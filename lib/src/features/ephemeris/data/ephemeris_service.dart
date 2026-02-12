@@ -150,16 +150,11 @@ class EphemerisService {
   }
 
   /// Convert a Julian Day (UT) to [DateTime] (UTC).
+  ///
+  /// `Sweph.swe_revjul` already returns a fully precise UTC [DateTime]
+  /// (hours, minutes, seconds, milliseconds, microseconds).
   DateTime jdToDateTime(double jd) {
-    final r = Sweph.swe_revjul(jd, CalendarType.SE_GREG_CAL);
-    final h = r.hour;
-    final hours = h.truncate();
-    final mFrac = (h - hours) * 60;
-    final minutes = mFrac.truncate();
-    final sFrac = (mFrac - minutes) * 60;
-    final seconds = sFrac.truncate();
-    final millis = ((sFrac - seconds) * 1000).round();
-    return DateTime.utc(r.year, r.month, r.day, hours, minutes, seconds, millis);
+    return Sweph.swe_revjul(jd, CalendarType.SE_GREG_CAL);
   }
 
   // -----------------------------------------------------------------------

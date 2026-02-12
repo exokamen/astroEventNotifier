@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:astro_app/src/features/ephemeris/domain/meteor_shower.dart';
 import 'package:astro_app/src/features/events/domain/astro_event.dart';
+import 'package:astro_app/src/features/iss/domain/iss_pass.dart';
 import 'package:astro_app/src/features/settings/domain/user_settings.dart';
 
 void main() {
@@ -168,6 +169,88 @@ void main() {
       expect(list, hasLength(1));
       expect(list.first.name, 'Lyrids');
       expect(list.first.zhr, 18);
+    });
+  });
+
+  group('IssPass', () {
+    test('duration returns correct difference', () {
+      final pass = IssPass(
+        startUtc: DateTime.utc(2025, 7, 10, 22, 0),
+        endUtc: DateTime.utc(2025, 7, 10, 22, 6),
+        maxUtc: DateTime.utc(2025, 7, 10, 22, 3),
+        maxElevationDeg: 45.0,
+        maxAzimuthDeg: 180.0,
+      );
+
+      expect(pass.duration, const Duration(minutes: 6));
+    });
+
+    test('fields are stored correctly', () {
+      final pass = IssPass(
+        startUtc: DateTime.utc(2025, 1, 1, 20, 0),
+        endUtc: DateTime.utc(2025, 1, 1, 20, 5),
+        maxUtc: DateTime.utc(2025, 1, 1, 20, 2, 30),
+        maxElevationDeg: 72.3,
+        maxAzimuthDeg: 135.5,
+      );
+
+      expect(pass.startUtc, DateTime.utc(2025, 1, 1, 20, 0));
+      expect(pass.endUtc, DateTime.utc(2025, 1, 1, 20, 5));
+      expect(pass.maxUtc, DateTime.utc(2025, 1, 1, 20, 2, 30));
+      expect(pass.maxElevationDeg, 72.3);
+      expect(pass.maxAzimuthDeg, 135.5);
+    });
+  });
+
+  group('AstroEvent with optional fields', () {
+    test('ISS event carries altitude and azimuth', () {
+      final event = AstroEvent(
+        id: 'iss_123',
+        title: 'ISS Pass',
+        description: 'Visible ISS pass.',
+        category: EventCategory.issPasses,
+        dateTimeUtc: DateTime.utc(2025, 7, 10, 22, 0),
+        endDateTimeUtc: DateTime.utc(2025, 7, 10, 22, 6),
+        altitudeDeg: 55.0,
+        azimuthDeg: 200.0,
+        magnitude: -3.5,
+      );
+
+      expect(event.category, EventCategory.issPasses);
+      expect(event.altitudeDeg, 55.0);
+      expect(event.azimuthDeg, 200.0);
+      expect(event.magnitude, -3.5);
+      expect(event.duration, const Duration(minutes: 6));
+    });
+
+    test('Eclipse event without magnitude', () {
+      final event = AstroEvent(
+        id: 'solar_456',
+        title: 'Total Solar Eclipse',
+        description: 'Solar eclipse visible from your location.',
+        category: EventCategory.eclipses,
+        dateTimeUtc: DateTime.utc(2026, 8, 12, 17, 0),
+        altitudeDeg: 40.0,
+        azimuthDeg: 210.0,
+      );
+
+      expect(event.category, EventCategory.eclipses);
+      expect(event.magnitude, isNull);
+      expect(event.endDateTimeUtc, isNull);
+      expect(event.duration, isNull);
+    });
+  });
+
+  group('EventCategory', () {
+    test('ISS and eclipse categories have correct display names', () {
+      expect(EventCategory.issPasses.displayName, 'ISS Passes');
+      expect(EventCategory.eclipses.displayName, 'Eclipses');
+    });
+
+    test('all categories are distinct', () {
+      final categories = EventCategory.values;
+      final names = categories.map((c) => c.displayName).toSet();
+      expect(names.length, categories.length);
     });
   });
 }

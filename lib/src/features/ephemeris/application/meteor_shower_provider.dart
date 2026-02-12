@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../events/application/selected_date_provider.dart';
 import '../../events/domain/astro_event.dart';
 import '../../settings/domain/user_settings.dart';
 import '../domain/meteor_shower.dart';
@@ -30,9 +31,10 @@ class MeteorShowerEventsNotifier
   @override
   AsyncValue<List<AstroEvent>> build() {
     final catalogState = ref.watch(meteorShowerCatalogProvider);
+    final startDate = ref.watch(selectedDateProvider);
     return catalogState.when(
       data: (catalog) {
-        _compute(catalog);
+        _compute(catalog, startDate);
         return const AsyncValue.loading();
       },
       loading: () => const AsyncValue.loading(),
@@ -40,8 +42,8 @@ class MeteorShowerEventsNotifier
     );
   }
 
-  void _compute(List<MeteorShower> catalog) {
-    final now = DateTime.now().toUtc();
+  void _compute(List<MeteorShower> catalog, DateTime startDate) {
+    final now = startDate;
     final thisYear = now.year;
     final events = <AstroEvent>[];
 
@@ -84,7 +86,7 @@ class MeteorShowerEventsNotifier
 
   Future<void> refresh() async {
     final catalog = ref.read(meteorShowerCatalogProvider).value;
-    if (catalog != null) _compute(catalog);
+    if (catalog != null) _compute(catalog, ref.read(selectedDateProvider));
   }
 
   static String _monthDay(DateTime dt) {

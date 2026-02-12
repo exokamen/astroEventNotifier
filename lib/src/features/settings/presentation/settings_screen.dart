@@ -54,6 +54,30 @@ class SettingsScreen extends ConsumerWidget {
 
           const Divider(),
 
+          // Time display
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Time Display',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          SwitchListTile(
+            title: const Text('Use UTC'),
+            subtitle: Text(
+              settings.useUtc
+                  ? 'Times shown in UTC'
+                  : 'Times shown in local / daylight-saving time',
+            ),
+            secondary: const Icon(Icons.schedule),
+            value: settings.useUtc,
+            onChanged: (v) {
+              ref.read(settingsProvider.notifier).setUseUtc(v);
+            },
+          ),
+
+          const Divider(),
+
           // Observation thresholds
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

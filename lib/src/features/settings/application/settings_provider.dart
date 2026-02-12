@@ -52,4 +52,11 @@ class SettingsNotifier extends Notifier<UserSettings> {
     state = state.copyWith(notificationLeadMinutes: minutes);
     await repo.save(state);
   }
+
+  /// Toggle between UTC and local / daylight-saving time display.
+  Future<void> setUseUtc(bool utc) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(useUtc: utc);
+    await repo.save(state);
+  }
 }

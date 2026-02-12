@@ -1,23 +1,76 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../application/events_provider.dart';
+import '../application/selected_date_provider.dart';
 import '../domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
 
 class EventsScreen extends ConsumerWidget {
   const EventsScreen({super.key});
 
+  static const _months = [
+    '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final eventsAsync = ref.watch(upcomingEventsProvider);
     final locationAsync = ref.watch(locationProvider);
+    final useUtc = ref.watch(settingsProvider).useUtc;
+    final selectedDate = ref.watch(selectedDateProvider);
+    final todayUtc = DateTime.now().toUtc();
+    final isToday = selectedDate.year == todayUtc.year &&
+        selectedDate.month == todayUtc.month &&
+        selectedDate.day == todayUtc.day;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Upcoming Events'),
+        title: GestureDetector(
+          onTap: () => _pickDate(context, ref, selectedDate),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                isToday
+                    ? 'Today'
+                    : '${_months[selectedDate.month]} ${selectedDate.day}, ${selectedDate.year}',
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.calendar_today, size: 18),
+            ],
+          ),
+        ),
         actions: [
+          if (!isToday)
+            IconButton(
+              icon: const Icon(Icons.today),
+              tooltip: 'Back to today',
+              onPressed: () {
+                final now = DateTime.now().toUtc();
+                ref.read(selectedDateProvider.notifier).select(
+                    DateTime.utc(now.year, now.month, now.day));
+              },
+            ),
+          IconButton(
+            icon: const Icon(Icons.chevron_left),
+            tooltip: 'Previous day',
+            onPressed: () {
+              ref.read(selectedDateProvider.notifier).select(
+                  selectedDate.subtract(const Duration(days: 1)));
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right),
+            tooltip: 'Next day',
+            onPressed: () {
+              ref.read(selectedDateProvider.notifier).select(
+                  selectedDate.add(const Duration(days: 1)));
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
@@ -54,7 +107,7 @@ class EventsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(8),
                   itemCount: events.length,
                   itemBuilder: (context, index) =>
-                      _EventCard(event: events[index]),
+                      _EventCard(event: events[index], useUtc: useUtc),
                 );
               },
               loading: () => const Center(
@@ -68,6 +121,23 @@ class EventsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _pickDate(
+    BuildContext context,
+    WidgetRef ref,
+    DateTime current,
+  ) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime.utc(2000),
+      lastDate: DateTime.utc(2100),
+    );
+    if (picked != null) {
+      ref.read(selectedDateProvider.notifier).select(
+          DateTime.utc(picked.year, picked.month, picked.day));
+    }
   }
 }
 
@@ -154,19 +224,23 @@ class _EmptyState extends StatelessWidget {
 
 class _EventCard extends StatelessWidget {
   final AstroEvent event;
+  final bool useUtc;
 
-  const _EventCard({required this.event});
+  const _EventCard({required this.event, required this.useUtc});
 
   @override
   Widget build(BuildContext context) {
+    final details = _buildDetails(event);
+    final displayDt = useUtc ? event.dateTimeUtc : event.dateTimeUtc.toLocal();
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         leading: _categoryIcon(event.category),
         title: Text(event.title),
-        subtitle: Text(event.description),
+        subtitle: Text(details),
         trailing: Text(
-          _formatDateTime(event.dateTimeUtc.toLocal()),
+          _formatDateTime(displayDt),
+          textAlign: TextAlign.end,
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
@@ -193,18 +267,43 @@ class _EventCard extends StatelessWidget {
   }
 
   String _formatDateTime(DateTime dt) {
-    final now = DateTime.now();
-    final diff = dt.difference(now);
-    final time = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    const months = [
+      '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    final ss = dt.second.toString().padLeft(2, '0');
+    final tzLabel = dt.isUtc ? 'UTC' : _localTzAbbrev(dt);
+    return '${months[dt.month]} ${dt.day}\n$hh:$mm:$ss $tzLabel';
+  }
 
-    if (diff.inDays > 7) {
-      const months = ['', 'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      return '${months[dt.month]} ${dt.day}\n$time';
+  /// Best-effort local timezone abbreviation from the DateTime offset.
+  String _localTzAbbrev(DateTime dt) {
+    final offset = dt.timeZoneOffset;
+    if (offset == Duration.zero) return 'UTC';
+    final sign = offset.isNegative ? '−' : '+';
+    final h = offset.inHours.abs();
+    final m = offset.inMinutes.abs() % 60;
+    if (m == 0) return 'UTC$sign$h';
+    return 'UTC$sign$h:${m.toString().padLeft(2, '0')}';
+  }
+
+  String _buildDetails(AstroEvent event) {
+    final parts = <String>[event.description];
+    final extras = <String>[];
+    if (event.altitudeDeg != null) {
+      extras.add('${event.altitudeDeg!.toStringAsFixed(0)}° alt');
     }
-    if (diff.inDays > 1) return 'in ${diff.inDays}d\n$time';
-    if (diff.inDays == 1) return 'Tomorrow\n$time';
-    if (diff.inHours > 1) return 'in ${diff.inHours}h';
-    if (diff.inMinutes > 1) return 'in ${diff.inMinutes}m';
-    return 'now';
+    if (event.azimuthDeg != null) {
+      extras.add('${event.azimuthDeg!.toStringAsFixed(0)}° az');
+    }
+    if (event.magnitude != null) {
+      extras.add('mag ${event.magnitude!.toStringAsFixed(1)}');
+    }
+    if (extras.isNotEmpty) {
+      parts.add(extras.join(' • '));
+    }
+    return parts.join('\n');
   }
 }

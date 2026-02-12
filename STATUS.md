@@ -7,7 +7,7 @@
 | Phase | Scope | Status |
 |-------|-------|--------|
 | **Phase 1** | Project scaffold, location feature, settings feature | ✅ Complete |
-| **Phase 2** | Deterministic events (ephemeris, lunar, meteors, planet rise/set) | 🟡 Steps 5-7 complete (ISS & eclipses remain) |
+| **Phase 2** | Deterministic events (ephemeris, lunar, meteors, planet rise/set, ISS, eclipses, timeline UI) | ✅ Complete |
 | **Phase 3** | Notification scheduling, background refresh | ❌ Not started |
 | **Phase 4** | Semi-dynamic catalog events (comets, asteroids, exoplanets) | ❌ Not started |
 | **Phase 5** | Real-time transients (backend relay, FCM, solar flares) | ❌ Not started |
@@ -42,8 +42,8 @@
 
 ### Events Feature (`features/events/`) — Scaffold Only
 - `AstroEvent` domain model (id, title, category, datetime, altitude, azimuth, magnitude)
-- `UpcomingEventsNotifier` — **aggregates events** from lunar, meteor, and planet providers; filters by user-enabled categories; sorts chronologically
-- `EventsScreen` UI with location banner, category icons (🌙 lunar, 🌍 planet, ✦ meteor), improved date formatting
+- `UpcomingEventsNotifier` — **aggregates events** from lunar, meteor, planet, ISS, and eclipse providers; filters by user-enabled categories; sorts chronologically
+- `EventsScreen` UI with location banner, category icons (🌙 lunar, 🌍 planet, ✦ meteor, 🛰 ISS, 🔭 eclipse), date formatting, and expandable detail rows (altitude, azimuth, magnitude)
 
 ### Ephemeris Feature (`features/ephemeris/`) — Phase 2 Steps 5-7
 - **`EphemerisService`** — full wrapper around `sweph` (Swiss Ephemeris):
@@ -61,6 +61,16 @@
 - **`MeteorShower`** domain model with `fromJson` parser
 - **`meteor_showers.json`** — bundled static calendar (Quadrantids through Ursids)
 
+### ISS Feature (`features/iss/`) — Phase 2 Step 8
+- **`IssPass`** domain model — startUtc, endUtc, maxUtc, maxElevationDeg, maxAzimuthDeg, `duration` getter
+- **`IssService`** — fetches ISS TLE from CelesTrak (`stations.txt`), computes visible passes via SGP4 orbit propagation with configurable min-elevation threshold
+- **`IssPassesNotifier`** — Riverpod provider that fetches TLE, computes passes over 72-hour window, filters for sunlit visibility (sun altitude < -6° at max elevation), produces `List<AstroEvent>` with `EventCategory.issPasses`
+
+### Eclipse Feature (`features/ephemeris/application/`) — Phase 2 Step 9
+- **`EclipseEventsNotifier`** — searches for next 3 solar eclipses and next 3 lunar eclipses visible from user location using `Sweph.swe_sol_eclipse_when_loc()` and `Sweph.swe_lun_eclipse_when_loc()`
+- Eclipse type classification: Total/Annular/Hybrid/Partial Solar; Total/Partial/Penumbral Lunar
+- Includes sun/moon altitude and azimuth at maximum eclipse
+
 ### Stubs for Future Phases
 - `EphemerisService` — empty, 5 Phase 2 TODOs
 - `NotificationService` — empty, 4 Phase 3 TODOs
@@ -71,46 +81,44 @@
 |----------|---------|---------|---------------|
 | State | `flutter_riverpod` | ^3.2.1 | ✅ Yes |
 | Routing | `go_router` | ^17.1.0 | ✅ Yes |
-| Astronomy | `sweph` | ^3.2.1+2.10.3 | ❌ Declared, not yet used |
-| Astronomy | `sgp4_sdp4` | ^0.1.0 | ❌ Declared, not yet used |
+| Astronomy | `sweph` | ^3.2.1+2.10.3 | ✅ Yes — EphemerisService |
+| Astronomy | `sgp4_sdp4` | ^0.1.0 | ✅ Yes — IssService (ISS pass prediction) |
 | Notifications | `flutter_local_notifications` | ^20.0.0 | ❌ Declared, not yet used |
 | Location | `geolocator` | ^14.0.2 | ✅ Yes |
 | Location | `permission_handler` | ^12.0.1 | ❌ Declared, not yet used directly |
-| Network | `dio` | ^5.9.1 | ❌ Declared, not yet used |
+| Network | `dio` | ^5.9.1 | ✅ Yes — IssService (CelesTrak TLE fetch) |
 | Storage | `hive` / `hive_flutter` | ^2.2.3 | ✅ Yes |
-| Storage | `path_provider` | ^2.1.5 | ✅ Yes (via hive_flutter) |
+| Storage | `path_provider` | ^2.1.5 | ✅ Yes (hive_flutter, EphemerisService) |
 | Utils | `intl` | ^0.20.2 | ❌ Declared, not yet used |
 
 ## Test Coverage
 
-- **5 unit tests** covering `GeoLocation` and `UserSettings` domain models
+- **20 unit tests** passing
+  - `test/widget_test.dart` — GeoLocation and UserSettings domain models (5 tests)
+  - `test/phase2_test.dart` — MeteorShower model, AstroEvent model, JSON parsing, IssPass model, EventCategory display names (15 tests)
 - No widget tests, provider tests, or integration tests yet
-- Test file: `test/widget_test.dart`
+- EphemerisService / IssService tested indirectly (require FFI / network for full integration)
 
 ## Open TODOs in Code
 
 | Tag | Count | Location |
 |-----|-------|----------|
-| `TODO(phase2)` | 6 | `ephemeris_service.dart`, `events_provider.dart` |
+| `TODO(phase2)` | 0 | Steps 5-7 completed |
 | `TODO(phase3)` | 4 | `notification_service.dart` |
 
 ## Known Issues & Technical Debt
 
-1. **`sweph` AGPL-3.0 vs MIT license** — `sweph` is AGPL-licensed. The project is MIT. Since this is open source the AGPL obligation (source availability) is met, but the licenses are technically incompatible for combined distribution. Options: dual-license, switch project to AGPL, or replace `sweph` with pure-Dart routines long-term.
-2. **No sweph asset files bundled** — the `flutter:` assets section in `pubspec.yaml` is empty. Ephemeris data files must be bundled before `EphemerisService` can work in Phase 2.
-3. **Code generation unavailable** — `freezed`, `riverpod_generator`, `json_serializable`, and `riverpod_lint` have unresolvable version conflicts with the current SDK + `sweph` combination. All models and providers are hand-written.
-4. **`LocationScreen` routing inconsistency** — pushed via `Navigator.push()` from Settings rather than being a named GoRouter route.
-5. **README not customized** — still the default Flutter template.
-6. **No CI/CD** — no GitHub Actions workflows configured.
+1. **`sweph` AGPL-3.0 vs MIT license** — `sweph` is AGPL-licensed. The project is MIT. Since this is open source the AGPL obligation (source availability) is met, but the licenses are technically incompatible for combined distribution.
+2. **Code generation unavailable** — `freezed`, `riverpod_generator`, `json_serializable`, and `riverpod_lint` have unresolvable version conflicts. All models and providers are hand-written.
+3. **`LocationScreen` routing inconsistency** — pushed via `Navigator.push()` from Settings rather than being a named GoRouter route.
+4. **README not customized** — still the default Flutter template.
+5. **No CI/CD** — no GitHub Actions workflows configured.
+6. **EphemerisService not testable in `flutter test`** — requires FFI native library; needs integration tests or an on-device test runner.
 
-## Next Up: Phase 2
+## Next Up: Phase 3
 
-Phase 2 will implement deterministic astronomical event computation:
-1. Initialize `sweph` with bundled ephemeris data files
-2. Implement lunar phase computation
-3. Bundle a static meteor shower calendar (IMO data)
-4. Compute planet rise/set/transit times
-5. ISS pass predictions via `sgp4_sdp4` + CelesTrak TLEs
-6. Eclipse search
-7. Wire all event sources into `UpcomingEventsNotifier`
-8. Populate the event timeline UI
+Phase 3 (Notifications):
+1. Schedule local notifications for upcoming events using `flutter_local_notifications`
+2. Background refresh via WorkManager
+3. Notification lead-time preferences integration from UserSettings
+4. Notification channel/category management (per EventCategory)

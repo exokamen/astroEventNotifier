@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../events/application/selected_date_provider.dart';
 import '../../events/domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
 import '../../location/domain/geo_location.dart';
@@ -23,11 +24,12 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
+    final startDate = ref.watch(selectedDateProvider);
 
     return initState.when(
       data: (_) => locState.when(
         data: (location) {
-          _compute(location);
+          _compute(location, startDate);
           return const AsyncValue.loading();
         },
         loading: () => const AsyncValue.loading(),
@@ -38,10 +40,10 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
     );
   }
 
-  Future<void> _compute(GeoLocation location) async {
+  Future<void> _compute(GeoLocation location, DateTime startDate) async {
     try {
       final service = ref.read(ephemerisServiceProvider);
-      final now = DateTime.now().toUtc();
+      final now = startDate;
       final events = <AstroEvent>[];
 
       for (final body in EphemerisService.trackedPlanets) {
@@ -114,7 +116,7 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
 
   Future<void> refresh() async {
     final loc = ref.read(locationProvider).value;
-    if (loc != null) _compute(loc);
+    if (loc != null) _compute(loc, ref.read(selectedDateProvider));
   }
 
   static String _riseDescription(

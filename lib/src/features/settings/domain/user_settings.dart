@@ -31,6 +31,9 @@ class UserSettings {
   /// Limiting magnitude for catalog events (comets, asteroids).
   final double limitingMagnitude;
 
+  /// Whether to display times in UTC (true) or local / daylight-saving time.
+  final bool useUtc;
+
   const UserSettings({
     this.enabledCategories = const {
       EventCategory.lunarPhases,
@@ -42,6 +45,7 @@ class UserSettings {
     this.notificationLeadMinutes = const [60, 15],
     this.minimumAltitude = 10.0,
     this.limitingMagnitude = 6.0,
+    this.useUtc = false,
   });
 
   UserSettings copyWith({
@@ -49,6 +53,7 @@ class UserSettings {
     List<int>? notificationLeadMinutes,
     double? minimumAltitude,
     double? limitingMagnitude,
+    bool? useUtc,
   }) {
     return UserSettings(
       enabledCategories: enabledCategories ?? this.enabledCategories,
@@ -56,6 +61,7 @@ class UserSettings {
           notificationLeadMinutes ?? this.notificationLeadMinutes,
       minimumAltitude: minimumAltitude ?? this.minimumAltitude,
       limitingMagnitude: limitingMagnitude ?? this.limitingMagnitude,
+      useUtc: useUtc ?? this.useUtc,
     );
   }
 
@@ -65,6 +71,7 @@ class UserSettings {
         'notificationLeadMinutes': notificationLeadMinutes,
         'minimumAltitude': minimumAltitude,
         'limitingMagnitude': limitingMagnitude,
+        'useUtc': useUtc,
       };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) {
@@ -84,6 +91,7 @@ class UserSettings {
           (json['minimumAltitude'] as num?)?.toDouble() ?? 10.0,
       limitingMagnitude:
           (json['limitingMagnitude'] as num?)?.toDouble() ?? 6.0,
+      useUtc: (json['useUtc'] as bool?) ?? false,
     );
   }
 }
