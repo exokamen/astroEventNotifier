@@ -1,6 +1,6 @@
 # AstroApp — Project Status
 
-> Last updated: 12 February 2026
+> Last updated: 20 February 2026
 
 ## Overall Progress
 
@@ -8,7 +8,7 @@
 |-------|-------|--------|
 | **Phase 1** | Project scaffold, location feature, settings feature | ✅ Complete |
 | **Phase 2** | Deterministic events (ephemeris, lunar, meteors, planet rise/set, ISS, eclipses, timeline UI) | ✅ Complete |
-| **Phase 3** | Notification scheduling, background refresh | ❌ Not started |
+| **Phase 3** | Notification scheduling, background refresh | ✅ Complete |
 | **Phase 4** | Semi-dynamic catalog events (comets, asteroids, exoplanets) | ❌ Not started |
 | **Phase 5** | Real-time transients (backend relay, FCM, solar flares) | ❌ Not started |
 | **Phase 6** | Sky map, observability scoring, UX tiers | ❌ Not started |
@@ -41,8 +41,9 @@
 - `SettingsScreen` UI — category switches, altitude/magnitude sliders, about section
 
 ### Events Feature (`features/events/`) — Scaffold Only
-- `AstroEvent` domain model (id, title, category, datetime, altitude, azimuth, magnitude)
-- `UpcomingEventsNotifier` — **aggregates events** from lunar, meteor, planet, ISS, and eclipse providers; filters by user-enabled categories; sorts chronologically
+- `AstroEvent` domain model (id, title, category, datetime, altitude, azimuth, magnitude) with full JSON serialization
+- `EventCacheRepository` — persists computed event list to Hive so background worker can read it without Riverpod/Flutter engine
+- `UpcomingEventsNotifier` — **aggregates events** from lunar, meteor, planet, ISS, and eclipse providers; filters by user-enabled categories; sorts chronologically; **caches results** to Hive on every successful computation
 - `EventsScreen` UI with location banner, category icons (🌙 lunar, 🌍 planet, ✦ meteor, 🛰 ISS, 🔭 eclipse), date formatting, and expandable detail rows (altitude, azimuth, magnitude)
 
 ### Ephemeris Feature (`features/ephemeris/`) — Phase 2 Steps 5-7
@@ -73,7 +74,28 @@
 
 ### Stubs for Future Phases
 - `EphemerisService` — empty, 5 Phase 2 TODOs
-- `NotificationService` — empty, 4 Phase 3 TODOs
+
+### Notification Feature (`features/notifications/`) — Phase 3 Step 11
+- **`NotificationService`** — full implementation of `flutter_local_notifications`:
+  - Initializes timezone database + `FlutterLocalNotificationsPlugin`
+  - `scheduleAll()` — cancels existing notifications, reschedules for every upcoming event × every lead time, respecting enabled categories and `notificationsEnabled` toggle
+  - Per-category Android notification channels (e.g., `astro_lunarPhases`, `astro_issPasses`)
+  - Caps at 490 pending alarms (Android limit ≈ 500)
+  - `AndroidScheduleMode.inexactAllowWhileIdle` for battery-friendly scheduling
+- **`notificationServiceProvider`** — Riverpod `Provider`, overridden in `main.dart` with pre-initialized instance
+- **`notificationSchedulerProvider`** — Riverpod `Provider<void>` that watches `upcomingEventsProvider` + `settingsProvider`, calls `scheduleAll()` on every change; eagerly activated by `AstroApp`
+- **Settings integration** — `notificationsEnabled` toggle + lead-time chip picker in SettingsScreen
+- **Android manifest** — `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED` permissions + boot/scheduled notification receivers
+
+### Background Refresh Feature (`features/background/`) — Phase 3 Step 12
+- **`background_refresh_service.dart`** — top-level `callbackDispatcher()` for WorkManager:
+  - Runs in a headless isolate without Flutter engine / Riverpod
+  - Re-opens Hive boxes, reads cached events + settings
+  - Reschedules local notifications via `NotificationService.scheduleAll()`
+  - `registerBackgroundRefresh(intervalHours)` / `cancelBackgroundRefresh()` helpers
+- **`backgroundRefreshProvider`** — Riverpod `Provider<void>` that watches settings and registers/cancels the periodic WorkManager task; eagerly activated in `AstroApp`
+- **Settings integration** — `backgroundRefreshHours` field in `UserSettings` (default 6h), radio-button picker in SettingsScreen (Disabled, 1h, 3h, 6h, 12h, 24h)
+- **Architecture note** — full ephemeris recomputation (sweph FFI + assets) only runs in-app; background worker uses the last cached event list to keep notifications aligned
 
 ## Dependencies
 
@@ -83,7 +105,9 @@
 | Routing | `go_router` | ^17.1.0 | ✅ Yes |
 | Astronomy | `sweph` | ^3.2.1+2.10.3 | ✅ Yes — EphemerisService |
 | Astronomy | `sgp4_sdp4` | ^0.1.0 | ✅ Yes — IssService (ISS pass prediction) |
-| Notifications | `flutter_local_notifications` | ^20.0.0 | ❌ Declared, not yet used |
+| Notifications | `flutter_local_notifications` | ^20.0.0 | ✅ Yes — NotificationService (scheduled alarms) |
+| Timezone | `timezone` | ^0.10.1 | ✅ Yes — TZDateTime for scheduled notifications |
+| Background | `workmanager` | ^0.9.0+3 | ✅ Yes — periodic background notification refresh |
 | Location | `geolocator` | ^14.0.2 | ✅ Yes |
 | Location | `permission_handler` | ^12.0.1 | ❌ Declared, not yet used directly |
 | Network | `dio` | ^5.9.1 | ✅ Yes — IssService (CelesTrak TLE fetch) |
@@ -104,7 +128,7 @@
 | Tag | Count | Location |
 |-----|-------|----------|
 | `TODO(phase2)` | 0 | Steps 5-7 completed |
-| `TODO(phase3)` | 4 | `notification_service.dart` |
+| `TODO(phase3)` | 0 | Steps 11-12 completed |
 
 ## Known Issues & Technical Debt
 
@@ -115,10 +139,36 @@
 5. **No CI/CD** — no GitHub Actions workflows configured.
 6. **EphemerisService not testable in `flutter test`** — requires FFI native library; needs integration tests or an on-device test runner.
 
-## Next Up: Phase 3
+## Next Up: Phase 4
 
-Phase 3 (Notifications):
-1. Schedule local notifications for upcoming events using `flutter_local_notifications`
-2. Background refresh via WorkManager
-3. Notification lead-time preferences integration from UserSettings
-4. Notification channel/category management (per EventCategory)
+Phase 3 (complete):
+1. ~~Schedule local notifications for upcoming events using `flutter_local_notifications`~~ ✅
+2. ~~Background refresh via WorkManager~~ ✅
+3. ~~Notification lead-time preferences integration from UserSettings~~ ✅
+4. ~~Notification channel/category management (per EventCategory)~~ ✅
+
+Phase 4 (Semi-dynamic catalog events):
+1. ~~Comet ephemeris computation and event generation~~ ✅
+2. ~~Asteroid near-Earth approach predictions~~ ✅
+3. ~~Uranus & Neptune added to tracked planets~~ ✅
+4. Exoplanet transit predictions
+5. Variable star maxima — predict brightness peaks for RR Lyrae, Cepheids, and other bright periodic variables from a bundled/fetched catalog of epochs + periods
+6. Catalog data fetching and caching (see Phase 5)
+
+## Phase 5 — Online Catalog Updates
+
+Daily catalog updates to keep comet discoveries, asteroid orbital elements, and TLE data fresh.
+
+1. **WiFi-only auto-update (default)** — On app launch / background refresh, fetch updated catalogs (MPC orbital elements, new comets, ISS TLE, etc.) silently over WiFi. No user interaction needed.
+2. **"Allow mobile data" toggle** — Off by default in Settings. When enabled, updates proceed on any connection, subject to the size guard below.
+3. **Large-download prompt** — If a pending update exceeds a configurable threshold (default ~10 MB), show a dialog on app open:
+   > *"A 12 MB catalog update is available. Download over mobile data?"*
+   > **[Not Now]** · **[Download]**
+   Applies only when on mobile data. WiFi downloads always proceed silently.
+4. **"Last updated" indicator** — Display the timestamp of the last successful catalog sync in Settings, so the user knows how fresh their data is.
+5. **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
+
+## Planned UX Improvements
+
+1. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more (details TBD).
+2. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, and other event categories instead of generic Material icons.

@@ -20,7 +20,8 @@ class LunarPhasesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
     return initState.when(
       data: (_) {
         _compute(startDate);
-        return const AsyncValue.loading();
+        // Keep showing previous data while recomputing.
+        try { return state; } catch (_) { return const AsyncValue.loading(); }
       },
       loading: () => const AsyncValue.loading(),
       error: (e, st) => AsyncValue.error(e, st),

@@ -25,7 +25,7 @@ class EclipseEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
       data: (_) => locState.when(
         data: (location) {
           _compute(location, startDate);
-          return const AsyncValue.loading();
+          try { return state; } catch (_) { return const AsyncValue.loading(); }
         },
         loading: () => const AsyncValue.loading(),
         error: (e, st) => AsyncValue.error(e, st),

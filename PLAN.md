@@ -25,19 +25,32 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
 12. Add **background refresh** via `workmanager` — periodically recompute upcoming events and reschedule notifications, even when the app is closed. Handle ISS TLE refresh (every ~12 hours).
 
 ### Phase 4 — Semi-Dynamic Catalog Events
-13. Add **comet & bright asteroid tracking** — fetch orbital elements from MPC JSON endpoint (daily background refresh via `workmanager`), compute positions and observability with `sweph`, surface new/bright objects as events.
+13. Add **comet & bright asteroid tracking** — ~~fetch orbital elements from MPC JSON endpoint (daily background refresh via `workmanager`),~~ compute positions and observability with `sweph`, surface new/bright objects as events. ✅ **Done** — bundled catalog of 4 bright asteroids (Ceres, Pallas, Juno, Vesta via `seas_18.se1`) and 7 notable comets (Halley, Encke, Giacobini-Zinner, Wirtanen, 67P, Pons-Brooks, Tsuchinshan-ATLAS) with full Keplerian orbit solver. Online catalog refresh deferred to Phase 5.
+    - Also added **Uranus & Neptune** to tracked planets. ✅
 14. Add **known exoplanet transits** — query NASA Exoplanet Archive TAP API for systems with known transit parameters, compute next transit mid-times visible from the user's location, targeted at amateur observers with larger scopes.
+15. Add **variable star maxima** — predict brightness peaks for RR Lyrae, Cepheids, and other bright periodic variables from a bundled/fetched catalog of epochs + periods.
 
-### Phase 5 — Real-Time Transients (Backend Required)
-15. Build a **lightweight backend relay** (e.g., Python/FastAPI on Cloud Run) that subscribes to GCN Kafka streams and TNS feeds, filters by magnitude/type, and sends FCM push notifications to subscribed Android devices.
-16. Integrate **Firebase Cloud Messaging** in the app to receive transient alerts (supernovae, GRBs, gravitational wave events), display them in a dedicated "Alerts" feed, and compute whether the source is above the user's horizon.
-17. Add **solar flare / space weather alerts** — poll NOAA SWPC JSON API (`services.swpc.noaa.gov/json/`) from the background worker, notify on X-class flares or geomagnetic storm warnings. This can be client-side (no backend) since the API is free and simple.
+### Phase 5 — Online Catalog Updates
+16. **WiFi-only auto-update (default)** — On app launch / background refresh, fetch updated catalogs (MPC orbital elements, new comets, ISS TLE, etc.) silently over WiFi. No user interaction needed.
+17. **"Allow mobile data" toggle** — Off by default in Settings. When enabled, updates proceed on any connection, subject to the size guard below.
+18. **Large-download prompt** — If a pending update exceeds a configurable threshold (default ~10 MB), show a dialog on app open:
+    > *"A 12 MB catalog update is available. Download over mobile data?"*
+    > **[Not Now]** · **[Download]**
 
-### Phase 6 — Polish & Advanced Features
-18. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
-19. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
-20. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
-21. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
+    Applies only when on mobile data. WiFi downloads always proceed silently.
+19. **"Last updated" indicator** — Display the timestamp of the last successful catalog sync in Settings, so the user knows how fresh their data is.
+20. **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
+
+### Phase 6 — Real-Time Transients (Backend Required)
+21. Build a **lightweight backend relay** (e.g., Python/FastAPI on Cloud Run) that subscribes to GCN Kafka streams and TNS feeds, filters by magnitude/type, and sends FCM push notifications to subscribed Android devices.
+22. Integrate **Firebase Cloud Messaging** in the app to receive transient alerts (supernovae, GRBs, gravitational wave events), display them in a dedicated "Alerts" feed, and compute whether the source is above the user's horizon.
+23. Add **solar flare / space weather alerts** — poll NOAA SWPC JSON API (`services.swpc.noaa.gov/json/`) from the background worker, notify on X-class flares or geomagnetic storm warnings. This can be client-side (no backend) since the API is free and simple.
+
+### Phase 7 — Polish & Advanced Features
+24. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
+25. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
+26. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
+27. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
     - Background: true black (`#000000`)
     - Primary text & icons: deep red (`#CC0000`) at full opacity
     - Secondary text: dim red (`#880000`)
@@ -47,6 +60,22 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
     - Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
     - All charts, icons, and the future sky map must respect the red-only palette
     - Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
+28. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
+29. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
+
+---
+
+### Completion Status
+
+| Phase | Status |
+|-------|--------|
+| Phase 1 — Scaffold & Core | ✅ Complete |
+| Phase 2 — Deterministic Events | ✅ Complete |
+| Phase 3 — Notifications & Background | ✅ Complete |
+| Phase 4 — Semi-Dynamic Catalog | 🟡 In progress (comets ✅, asteroids ✅, exoplanets ⬜, variable stars ⬜) |
+| Phase 5 — Online Catalog Updates | ⬜ Not started |
+| Phase 6 — Real-Time Transients | ⬜ Not started |
+| Phase 7 — Polish & Advanced | ⬜ Not started |
 
 ---
 

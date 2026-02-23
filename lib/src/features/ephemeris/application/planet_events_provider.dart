@@ -30,7 +30,7 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
       data: (_) => locState.when(
         data: (location) {
           _compute(location, startDate);
-          return const AsyncValue.loading();
+          try { return state; } catch (_) { return const AsyncValue.loading(); }
         },
         loading: () => const AsyncValue.loading(),
         error: (e, st) => AsyncValue.error(e, st),
@@ -55,17 +55,19 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
           final rst = window[d];
 
           if (rst.rise != null && rst.rise!.isAfter(now)) {
-            // Compute altitude at transit for context.
-            double? transitAlt;
-            double? transitAz;
-            if (rst.transit != null) {
-              final pos =
-                  service.horizontalPosition(body, rst.transit!, location);
-              transitAlt = pos.apparentAltitudeDeg;
-              transitAz = pos.azimuthDeg;
-            }
-
+            // Alt/az at the moment of rise.
+            final risePos =
+                service.horizontalPosition(body, rst.rise!, location);
             final mag = service.apparentMagnitude(body, rst.rise!);
+            final eq = service.equatorialPosition(body, rst.rise!);
+
+            // Transit altitude for description context.
+            double? transitAlt;
+            if (rst.transit != null) {
+              final tPos =
+                  service.horizontalPosition(body, rst.transit!, location);
+              transitAlt = tPos.apparentAltitudeDeg;
+            }
 
             events.add(AstroEvent(
               id: 'rise_${body.value}_${rst.rise!.millisecondsSinceEpoch}',
@@ -73,25 +75,37 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               description: _riseDescription(name, rst, transitAlt, mag),
               category: EventCategory.planetRiseSet,
               dateTimeUtc: rst.rise!,
-              altitudeDeg: transitAlt,
-              azimuthDeg: transitAz,
+              altitudeDeg: risePos.apparentAltitudeDeg,
+              azimuthDeg: risePos.azimuthDeg,
               magnitude: mag,
+              raDeg: eq.longitude,
+              decDeg: eq.latitude,
             ));
           }
 
           if (rst.set != null && rst.set!.isAfter(now)) {
+            final setPos =
+                service.horizontalPosition(body, rst.set!, location);
+            final mag = service.apparentMagnitude(body, rst.set!);
+            final eq = service.equatorialPosition(body, rst.set!);
             events.add(AstroEvent(
               id: 'set_${body.value}_${rst.set!.millisecondsSinceEpoch}',
               title: '$name Set',
               description: '$name sets below the horizon.',
               category: EventCategory.planetRiseSet,
               dateTimeUtc: rst.set!,
+              altitudeDeg: setPos.apparentAltitudeDeg,
+              azimuthDeg: setPos.azimuthDeg,
+              magnitude: mag,
+              raDeg: eq.longitude,
+              decDeg: eq.latitude,
             ));
           }
 
           if (rst.transit != null && rst.transit!.isAfter(now)) {
             final pos =
                 service.horizontalPosition(body, rst.transit!, location);
+            final eq = service.equatorialPosition(body, rst.transit!);
             events.add(AstroEvent(
               id: 'transit_${body.value}_${rst.transit!.millisecondsSinceEpoch}',
               title: '$name Transit',
@@ -102,6 +116,8 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               dateTimeUtc: rst.transit!,
               altitudeDeg: pos.apparentAltitudeDeg,
               azimuthDeg: pos.azimuthDeg,
+              raDeg: eq.longitude,
+              decDeg: eq.latitude,
             ));
           }
         }

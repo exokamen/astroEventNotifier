@@ -46,6 +46,13 @@ class SettingsNotifier extends Notifier<UserSettings> {
     await repo.save(state);
   }
 
+  /// Update max host-star magnitude for exoplanet transits.
+  Future<void> setExoplanetMaxMagnitude(double magnitude) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(exoplanetMaxMagnitude: magnitude);
+    await repo.save(state);
+  }
+
   /// Update notification lead times.
   Future<void> setNotificationLeadMinutes(List<int> minutes) async {
     final repo = ref.read(settingsRepositoryProvider);
@@ -57,6 +64,20 @@ class SettingsNotifier extends Notifier<UserSettings> {
   Future<void> setUseUtc(bool utc) async {
     final repo = ref.read(settingsRepositoryProvider);
     state = state.copyWith(useUtc: utc);
+    await repo.save(state);
+  }
+
+  /// Enable or disable notifications globally.
+  Future<void> setNotificationsEnabled(bool enabled) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(notificationsEnabled: enabled);
+    await repo.save(state);
+  }
+
+  /// Update how often background refresh runs (hours). 0 = disabled.
+  Future<void> setBackgroundRefreshHours(int hours) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(backgroundRefreshHours: hours);
     await repo.save(state);
   }
 }

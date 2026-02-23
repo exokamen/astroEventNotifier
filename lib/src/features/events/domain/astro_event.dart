@@ -30,6 +30,12 @@ class AstroEvent {
   /// Optional: apparent magnitude.
   final double? magnitude;
 
+  /// Optional: right ascension in degrees at event time.
+  final double? raDeg;
+
+  /// Optional: declination in degrees at event time.
+  final double? decDeg;
+
   const AstroEvent({
     required this.id,
     required this.title,
@@ -40,12 +46,53 @@ class AstroEvent {
     this.altitudeDeg,
     this.azimuthDeg,
     this.magnitude,
+    this.raDeg,
+    this.decDeg,
   });
 
   /// Whether this event is in the future.
   bool get isUpcoming => dateTimeUtc.isAfter(DateTime.now().toUtc());
 
   /// Duration of the event, if it has an end time.
-  Duration? get duration =>
-      endDateTimeUtc?.difference(dateTimeUtc);
+  Duration? get duration => endDateTimeUtc?.difference(dateTimeUtc);
+
+  // ---------------------------------------------------------------------------
+  // JSON serialization (used for Hive event cache & background worker)
+  // ---------------------------------------------------------------------------
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'description': description,
+        'category': category.name,
+        'dateTimeUtc': dateTimeUtc.toIso8601String(),
+        if (endDateTimeUtc != null)
+          'endDateTimeUtc': endDateTimeUtc!.toIso8601String(),
+        if (altitudeDeg != null) 'altitudeDeg': altitudeDeg,
+        if (azimuthDeg != null) 'azimuthDeg': azimuthDeg,
+        if (magnitude != null) 'magnitude': magnitude,
+        if (raDeg != null) 'raDeg': raDeg,
+        if (decDeg != null) 'decDeg': decDeg,
+      };
+
+  factory AstroEvent.fromJson(Map<String, dynamic> json) {
+    return AstroEvent(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      description: json['description'] as String,
+      category: EventCategory.values.firstWhere(
+        (c) => c.name == json['category'],
+        orElse: () => EventCategory.lunarPhases,
+      ),
+      dateTimeUtc: DateTime.parse(json['dateTimeUtc'] as String),
+      endDateTimeUtc: json['endDateTimeUtc'] != null
+          ? DateTime.parse(json['endDateTimeUtc'] as String)
+          : null,
+      altitudeDeg: (json['altitudeDeg'] as num?)?.toDouble(),
+      azimuthDeg: (json['azimuthDeg'] as num?)?.toDouble(),
+      magnitude: (json['magnitude'] as num?)?.toDouble(),
+      raDeg: (json['raDeg'] as num?)?.toDouble(),
+      decDeg: (json['decDeg'] as num?)?.toDouble(),
+    );
+  }
 }

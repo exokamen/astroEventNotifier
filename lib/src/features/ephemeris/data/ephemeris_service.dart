@@ -93,6 +93,8 @@ class EphemerisService {
     HeavenlyBody.SE_MARS,
     HeavenlyBody.SE_JUPITER,
     HeavenlyBody.SE_SATURN,
+    HeavenlyBody.SE_URANUS,
+    HeavenlyBody.SE_NEPTUNE,
   ];
 
   /// Human-readable names for tracked bodies.
@@ -104,6 +106,8 @@ class EphemerisService {
     HeavenlyBody.SE_MARS: 'Mars',
     HeavenlyBody.SE_JUPITER: 'Jupiter',
     HeavenlyBody.SE_SATURN: 'Saturn',
+    HeavenlyBody.SE_URANUS: 'Uranus',
+    HeavenlyBody.SE_NEPTUNE: 'Neptune',
   };
 
   // -----------------------------------------------------------------------

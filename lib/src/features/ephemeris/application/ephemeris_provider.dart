@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/comet_position_service.dart';
 import '../data/ephemeris_service.dart';
 
 /// Provides the [EphemerisService] singleton.
@@ -16,4 +17,9 @@ final ephemerisServiceProvider = Provider<EphemerisService>((ref) {
 final ephemerisInitProvider = FutureProvider<void>((ref) async {
   final service = ref.watch(ephemerisServiceProvider);
   await service.initialize();
+});
+
+/// Provides the [CometPositionService] singleton.
+final cometPositionServiceProvider = Provider<CometPositionService>((ref) {
+  return CometPositionService(ref.watch(ephemerisServiceProvider));
 });

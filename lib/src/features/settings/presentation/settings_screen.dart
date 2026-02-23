@@ -78,6 +78,54 @@ class SettingsScreen extends ConsumerWidget {
 
           const Divider(),
 
+          // Notifications
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Notifications',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          SwitchListTile(
+            title: const Text('Enable Notifications'),
+            subtitle: Text(
+              settings.notificationsEnabled
+                  ? 'You will be reminded before events'
+                  : 'Notifications are off',
+            ),
+            secondary: const Icon(Icons.notifications_active),
+            value: settings.notificationsEnabled,
+            onChanged: (v) {
+              ref.read(settingsProvider.notifier).setNotificationsEnabled(v);
+            },
+          ),
+          if (settings.notificationsEnabled)
+            ListTile(
+              title: const Text('Lead Times'),
+              subtitle: Text(
+                settings.notificationLeadMinutes
+                    .map(_leadLabel)
+                    .join(', '),
+              ),
+              leading: const SizedBox(width: 24),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showLeadTimePicker(context, ref, settings),
+            ),
+          if (settings.notificationsEnabled)
+            ListTile(
+              title: const Text('Background Refresh'),
+              subtitle: Text(
+                settings.backgroundRefreshHours > 0
+                    ? 'Every ${_refreshLabel(settings.backgroundRefreshHours)}'
+                    : 'Disabled — notifications only update when app is open',
+              ),
+              leading: const SizedBox(width: 24),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showRefreshIntervalPicker(context, ref, settings),
+            ),
+
+          const Divider(),
+
           // Observation thresholds
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -125,6 +173,28 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+          ListTile(
+            title: const Text('Exoplanet Host Star Max Mag'),
+            subtitle: Text(
+              settings.exoplanetMaxMagnitude.toStringAsFixed(1),
+            ),
+            trailing: SizedBox(
+              width: 200,
+              child: Slider(
+                value: settings.exoplanetMaxMagnitude,
+                min: 4.0,
+                max: 15.0,
+                divisions: 22,
+                label:
+                    settings.exoplanetMaxMagnitude.toStringAsFixed(1),
+                onChanged: (v) {
+                  ref
+                      .read(settingsProvider.notifier)
+                      .setExoplanetMaxMagnitude(v);
+                },
+              ),
+            ),
+          ),
 
           const Divider(),
 
@@ -145,4 +215,151 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/// Human-readable label for a notification lead time in minutes.
+String _leadLabel(int minutes) {
+  if (minutes >= 60) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (m == 0) return '$h hr';
+    return '${h}h ${m}m';
+  }
+  return '$minutes min';
+}
+
+/// Available lead time options (minutes) shown in the picker.
+const _availableLeadMinutes = [5, 10, 15, 30, 60, 120, 360, 1440];
+
+/// Shows a bottom-sheet chip selector for notification lead times.
+void _showLeadTimePicker(
+  BuildContext context,
+  WidgetRef ref,
+  UserSettings settings,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) {
+      // Initialise outside StatefulBuilder so it survives rebuilds.
+      final selected = Set<int>.from(settings.notificationLeadMinutes);
+
+      return StatefulBuilder(
+        builder: (ctx, setLocalState) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Remind me before event',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: _availableLeadMinutes.map((m) {
+                    final isSelected = selected.contains(m);
+                    return FilterChip(
+                      label: Text(_leadLabel(m)),
+                      selected: isSelected,
+                      onSelected: (on) {
+                        setLocalState(() {
+                          if (on) {
+                            selected.add(m);
+                          } else if (selected.length > 1) {
+                            // Keep at least one lead time.
+                            selected.remove(m);
+                          }
+                        });
+                        final sorted = selected.toList()..sort();
+                        ref
+                            .read(settingsProvider.notifier)
+                            .setNotificationLeadMinutes(sorted);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Background refresh helpers
+// ---------------------------------------------------------------------------
+
+/// Human-readable label for a background-refresh interval in hours.
+String _refreshLabel(int hours) {
+  if (hours >= 24) {
+    final d = hours ~/ 24;
+    return d == 1 ? '24 hours' : '$d days';
+  }
+  return '$hours ${hours == 1 ? 'hour' : 'hours'}';
+}
+
+/// Available background-refresh intervals (hours). 0 = disabled.
+const _availableRefreshHours = [0, 1, 3, 6, 12, 24];
+
+/// Shows a bottom-sheet selector for background refresh interval.
+void _showRefreshIntervalPicker(
+  BuildContext context,
+  WidgetRef ref,
+  UserSettings settings,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Background Refresh Interval',
+              style: Theme.of(ctx).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'How often to reschedule notifications in the background',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            RadioGroup<int>(
+              groupValue: settings.backgroundRefreshHours,
+              onChanged: (value) {
+                if (value == null) return;
+                ref
+                    .read(settingsProvider.notifier)
+                    .setBackgroundRefreshHours(value);
+                Navigator.of(ctx).pop();
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _availableRefreshHours.map((h) {
+                  final label = h == 0 ? 'Disabled' : _refreshLabel(h);
+                  return RadioListTile<int>(
+                    title: Text(label),
+                    value: h,
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
+    },
+  );
 }

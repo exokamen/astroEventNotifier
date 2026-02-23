@@ -33,7 +33,7 @@ class IssPassesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
       data: (_) => locState.when(
         data: (location) {
           _compute(location, settings, startDate);
-          return const AsyncValue.loading();
+          try { return state; } catch (_) { return const AsyncValue.loading(); }
         },
         loading: () => const AsyncValue.loading(),
         error: (e, st) => AsyncValue.error(e, st),
@@ -83,8 +83,11 @@ class IssPassesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
 
       events.sort((a, b) => a.dateTimeUtc.compareTo(b.dateTimeUtc));
       state = AsyncValue.data(events);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
+    } catch (e) {
+      // Network failure (TLS, timeout, no internet) → return empty list
+      // instead of crashing the entire event feed. ISS passes simply won't
+      // appear until connectivity is restored.
+      state = const AsyncValue.data([]);
     }
   }
 

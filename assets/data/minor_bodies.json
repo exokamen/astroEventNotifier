@@ -1,0 +1,123 @@
+{
+  "_version": 1,
+  "_description": "Catalog of bright asteroids and notable comets for ephemeris computation. Orbital elements are referred to the J2000 ecliptic.",
+  "asteroids": [
+    {
+      "name": "Ceres",
+      "mpcNumber": 1,
+      "swephId": 17,
+      "description": "Largest object in the asteroid belt; classified as a dwarf planet."
+    },
+    {
+      "name": "Pallas",
+      "mpcNumber": 2,
+      "swephId": 18,
+      "description": "Second-largest asteroid; highly inclined orbit."
+    },
+    {
+      "name": "Juno",
+      "mpcNumber": 3,
+      "swephId": 19,
+      "description": "One of the original Big Four asteroids; S-type composition."
+    },
+    {
+      "name": "Vesta",
+      "mpcNumber": 4,
+      "swephId": 20,
+      "description": "Brightest asteroid; occasionally visible to the naked eye at opposition."
+    }
+  ],
+  "comets": [
+    {
+      "name": "Halley",
+      "designation": "1P/Halley",
+      "description": "The most famous periodic comet; next perihelion around 2061.",
+      "perihelionDist": 0.5871,
+      "eccentricity": 0.96727,
+      "inclination": 162.23,
+      "ascNode": 58.14,
+      "argPerihelion": 111.85,
+      "perihelionJd": 2446470.96,
+      "absoluteMag": 5.5,
+      "slopeParam": 3.2
+    },
+    {
+      "name": "Encke",
+      "designation": "2P/Encke",
+      "description": "Shortest known orbital period of any comet (3.3 years).",
+      "perihelionDist": 0.3359,
+      "eccentricity": 0.8484,
+      "inclination": 11.78,
+      "ascNode": 334.57,
+      "argPerihelion": 186.55,
+      "perihelionJd": 2460240.0,
+      "absoluteMag": 12.3,
+      "slopeParam": 10.0
+    },
+    {
+      "name": "Giacobini-Zinner",
+      "designation": "21P/Giacobini-Zinner",
+      "description": "Parent body of the Draconid meteor shower; perihelion Sep 2025.",
+      "perihelionDist": 1.013,
+      "eccentricity": 0.7066,
+      "inclination": 31.81,
+      "ascNode": 195.40,
+      "argPerihelion": 172.54,
+      "perihelionJd": 2460940.0,
+      "absoluteMag": 9.0,
+      "slopeParam": 8.0
+    },
+    {
+      "name": "Wirtanen",
+      "designation": "46P/Wirtanen",
+      "description": "Short-period comet; was naked-eye in December 2018.",
+      "perihelionDist": 1.0554,
+      "eccentricity": 0.6588,
+      "inclination": 11.75,
+      "ascNode": 82.16,
+      "argPerihelion": 356.34,
+      "perihelionJd": 2460504.0,
+      "absoluteMag": 6.8,
+      "slopeParam": 12.0
+    },
+    {
+      "name": "Churyumov-Gerasimenko",
+      "designation": "67P/Churyumov-Gerasimenko",
+      "description": "Target of ESA's Rosetta mission; short-period Jupiter-family comet.",
+      "perihelionDist": 1.2432,
+      "eccentricity": 0.6405,
+      "inclination": 7.04,
+      "ascNode": 36.33,
+      "argPerihelion": 22.14,
+      "perihelionJd": 2459521.0,
+      "absoluteMag": 10.2,
+      "slopeParam": 10.0
+    },
+    {
+      "name": "Pons-Brooks",
+      "designation": "12P/Pons-Brooks",
+      "description": "A Halley-type comet with a ~71-year period; was bright in 2024.",
+      "perihelionDist": 0.7809,
+      "eccentricity": 0.9545,
+      "inclination": 74.18,
+      "ascNode": 255.89,
+      "argPerihelion": 199.03,
+      "perihelionJd": 2460422.0,
+      "absoluteMag": 5.0,
+      "slopeParam": 5.0
+    },
+    {
+      "name": "Tsuchinshan-ATLAS",
+      "designation": "C/2023 A3",
+      "description": "Non-periodic comet; spectacular naked-eye display in October 2024.",
+      "perihelionDist": 0.3914,
+      "eccentricity": 1.00012,
+      "inclination": 139.11,
+      "ascNode": 21.56,
+      "argPerihelion": 308.49,
+      "perihelionJd": 2460582.0,
+      "absoluteMag": 3.0,
+      "slopeParam": 5.0
+    }
+  ]
+}

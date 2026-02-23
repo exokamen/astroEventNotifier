@@ -275,7 +275,10 @@ class _EventCard extends StatelessWidget {
     final mm = dt.minute.toString().padLeft(2, '0');
     final ss = dt.second.toString().padLeft(2, '0');
     final tzLabel = dt.isUtc ? 'UTC' : _localTzAbbrev(dt);
-    return '${months[dt.month]} ${dt.day}\n$hh:$mm:$ss $tzLabel';
+    final datePart = dt.year != DateTime.now().year
+        ? '${months[dt.month]} ${dt.day}, ${dt.year}'
+        : '${months[dt.month]} ${dt.day}';
+    return '$datePart\n$hh:$mm:$ss $tzLabel';
   }
 
   /// Best-effort local timezone abbreviation from the DateTime offset.
@@ -293,10 +296,10 @@ class _EventCard extends StatelessWidget {
     final parts = <String>[event.description];
     final extras = <String>[];
     if (event.altitudeDeg != null) {
-      extras.add('${event.altitudeDeg!.toStringAsFixed(0)}° alt');
+      extras.add('${event.altitudeDeg!.toStringAsFixed(1)}° alt');
     }
     if (event.azimuthDeg != null) {
-      extras.add('${event.azimuthDeg!.toStringAsFixed(0)}° az');
+      extras.add('${event.azimuthDeg!.toStringAsFixed(1)}° az');
     }
     if (event.magnitude != null) {
       extras.add('mag ${event.magnitude!.toStringAsFixed(1)}');

@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'event_cache_provider.dart';
 import 'selected_date_provider.dart';
+import '../../ephemeris/application/asteroid_events_provider.dart';
+import '../../ephemeris/application/comet_events_provider.dart';
 import '../../ephemeris/application/eclipse_events_provider.dart';
 import '../../ephemeris/application/lunar_phases_provider.dart';
 import '../../ephemeris/application/meteor_shower_provider.dart';
 import '../../ephemeris/application/planet_events_provider.dart';
+import '../../exoplanets/application/exoplanet_transit_events_provider.dart';
 import '../../iss/application/iss_passes_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../domain/astro_event.dart';
@@ -26,6 +30,9 @@ class UpcomingEventsNotifier
     final planetState = ref.watch(planetEventsProvider);
     final issState = ref.watch(issPassesProvider);
     final eclipseState = ref.watch(eclipseEventsProvider);
+    final asteroidState = ref.watch(asteroidEventsProvider);
+    final cometState = ref.watch(cometEventsProvider);
+    final exoplanetState = ref.watch(exoplanetTransitEventsProvider);
     final settings = ref.watch(settingsProvider);
 
     // If any source is loading, show loading.
@@ -33,7 +40,10 @@ class UpcomingEventsNotifier
         meteorState is AsyncLoading ||
         planetState is AsyncLoading ||
         issState is AsyncLoading ||
-        eclipseState is AsyncLoading) {
+        eclipseState is AsyncLoading ||
+        asteroidState is AsyncLoading ||
+        cometState is AsyncLoading ||
+        exoplanetState is AsyncLoading) {
       return const AsyncValue.loading();
     }
 
@@ -68,12 +78,33 @@ class UpcomingEventsNotifier
         (eclipseState as AsyncError).stackTrace,
       );
     }
+    if (asteroidState is AsyncError) {
+      return AsyncValue.error(
+        (asteroidState as AsyncError).error,
+        (asteroidState as AsyncError).stackTrace,
+      );
+    }
+    if (cometState is AsyncError) {
+      return AsyncValue.error(
+        (cometState as AsyncError).error,
+        (cometState as AsyncError).stackTrace,
+      );
+    }
+    if (exoplanetState is AsyncError) {
+      return AsyncValue.error(
+        (exoplanetState as AsyncError).error,
+        (exoplanetState as AsyncError).stackTrace,
+      );
+    }
 
     final lunarEvents = lunarState.value ?? [];
     final meteorEvents = meteorState.value ?? [];
     final planetEvents = planetState.value ?? [];
     final issEvents = issState.value ?? [];
     final eclipseEvents = eclipseState.value ?? [];
+    final asteroidEvents = asteroidState.value ?? [];
+    final cometEvents = cometState.value ?? [];
+    final exoplanetEvents = exoplanetState.value ?? [];
 
     // Merge and filter by user-enabled categories.
     final selectedDate = ref.watch(selectedDateProvider);
@@ -88,6 +119,9 @@ class UpcomingEventsNotifier
       ...planetEvents,
       ...issEvents,
       ...eclipseEvents,
+      ...asteroidEvents,
+      ...cometEvents,
+      ...exoplanetEvents,
     ].where((e) => enabledCategories.contains(e.category));
     // When viewing today, only show future events.
     if (isToday) {
@@ -95,6 +129,10 @@ class UpcomingEventsNotifier
     }
     final all = filtered.toList()
       ..sort((a, b) => a.dateTimeUtc.compareTo(b.dateTimeUtc));
+
+    // Persist to Hive so the background worker can reschedule notifications
+    // even when the Flutter engine isn't available for recomputation.
+    ref.read(eventCacheProvider).save(all);
 
     return AsyncValue.data(all);
   }
@@ -106,5 +144,8 @@ class UpcomingEventsNotifier
     ref.read(planetEventsProvider.notifier).refresh();
     ref.read(issPassesProvider.notifier).refresh();
     ref.read(eclipseEventsProvider.notifier).refresh();
+    ref.read(asteroidEventsProvider.notifier).refresh();
+    ref.read(cometEventsProvider.notifier).refresh();
+    ref.read(exoplanetTransitEventsProvider.notifier).refresh();
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'features/background/application/background_refresh_provider.dart';
+import 'features/notifications/application/notification_provider.dart';
 import 'routing/app_router.dart';
 
 class AstroApp extends ConsumerWidget {
@@ -9,6 +11,14 @@ class AstroApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+
+    // Eagerly activate the notification scheduler so it watches
+    // event & settings changes and reschedules notifications.
+    ref.watch(notificationSchedulerProvider);
+
+    // Eagerly activate the background refresh watcher so it
+    // registers / cancels the periodic WorkManager task.
+    ref.watch(backgroundRefreshProvider);
 
     return MaterialApp.router(
       title: 'AstroApp',

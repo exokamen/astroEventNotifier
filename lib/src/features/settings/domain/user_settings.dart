@@ -31,8 +31,18 @@ class UserSettings {
   /// Limiting magnitude for catalog events (comets, asteroids).
   final double limitingMagnitude;
 
+  /// Maximum host-star V magnitude for exoplanet transit events.
+  final double exoplanetMaxMagnitude;
+
   /// Whether to display times in UTC (true) or local / daylight-saving time.
   final bool useUtc;
+
+  /// Whether notifications are enabled globally.
+  final bool notificationsEnabled;
+
+  /// How often (in hours) the background worker reschedules notifications.
+  /// 0 means background refresh is disabled.
+  final int backgroundRefreshHours;
 
   const UserSettings({
     this.enabledCategories = const {
@@ -41,11 +51,17 @@ class UserSettings {
       EventCategory.planetRiseSet,
       EventCategory.issPasses,
       EventCategory.eclipses,
+      EventCategory.comets,
+      EventCategory.asteroids,
+      EventCategory.exoplanetTransits,
     },
     this.notificationLeadMinutes = const [60, 15],
     this.minimumAltitude = 10.0,
     this.limitingMagnitude = 6.0,
+    this.exoplanetMaxMagnitude = 10.0,
     this.useUtc = false,
+    this.notificationsEnabled = true,
+    this.backgroundRefreshHours = 6,
   });
 
   UserSettings copyWith({
@@ -53,7 +69,10 @@ class UserSettings {
     List<int>? notificationLeadMinutes,
     double? minimumAltitude,
     double? limitingMagnitude,
+    double? exoplanetMaxMagnitude,
     bool? useUtc,
+    bool? notificationsEnabled,
+    int? backgroundRefreshHours,
   }) {
     return UserSettings(
       enabledCategories: enabledCategories ?? this.enabledCategories,
@@ -61,29 +80,69 @@ class UserSettings {
           notificationLeadMinutes ?? this.notificationLeadMinutes,
       minimumAltitude: minimumAltitude ?? this.minimumAltitude,
       limitingMagnitude: limitingMagnitude ?? this.limitingMagnitude,
+      exoplanetMaxMagnitude:
+          exoplanetMaxMagnitude ?? this.exoplanetMaxMagnitude,
       useUtc: useUtc ?? this.useUtc,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      backgroundRefreshHours:
+          backgroundRefreshHours ?? this.backgroundRefreshHours,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'enabledCategories':
             enabledCategories.map((c) => c.name).toList(),
+        // Track all categories the user has seen so we can detect new ones on
+        // future upgrades and auto-enable their defaults.
+        '_knownCategories':
+            EventCategory.values.map((c) => c.name).toList(),
         'notificationLeadMinutes': notificationLeadMinutes,
         'minimumAltitude': minimumAltitude,
         'limitingMagnitude': limitingMagnitude,
+        'exoplanetMaxMagnitude': exoplanetMaxMagnitude,
         'useUtc': useUtc,
+        'notificationsEnabled': notificationsEnabled,
+        'backgroundRefreshHours': backgroundRefreshHours,
       };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) {
     final categoryNames =
         (json['enabledCategories'] as List?)?.cast<String>() ?? [];
+    final knownCategoryNames =
+        (json['_knownCategories'] as List?)?.cast<String>();
+
+    final categories = categoryNames
+        .map((name) => EventCategory.values.firstWhere(
+              (c) => c.name == name,
+              orElse: () => EventCategory.lunarPhases,
+            ))
+        .toSet();
+
+    // If a category is in the current defaults but wasn't known when the user
+    // last saved settings, auto-enable it (it's a newly added category).
+    const defaults = UserSettings();
+    if (knownCategoryNames != null) {
+      for (final cat in defaults.enabledCategories) {
+        if (!knownCategoryNames.contains(cat.name)) {
+          categories.add(cat);
+        }
+      }
+    } else {
+      // Legacy settings saved before _knownCategories existed.
+      // Categories that existed in the original defaults:
+      const legacyNames = {
+        'lunarPhases', 'meteorShowers', 'planetRiseSet', 'issPasses',
+        'eclipses', 'comets', 'asteroids',
+      };
+      for (final cat in defaults.enabledCategories) {
+        if (!legacyNames.contains(cat.name)) {
+          categories.add(cat);
+        }
+      }
+    }
+
     return UserSettings(
-      enabledCategories: categoryNames
-          .map((name) => EventCategory.values.firstWhere(
-                (c) => c.name == name,
-                orElse: () => EventCategory.lunarPhases,
-              ))
-          .toSet(),
+      enabledCategories: categories,
       notificationLeadMinutes:
           (json['notificationLeadMinutes'] as List?)?.cast<int>() ??
               const [60, 15],
@@ -91,7 +150,11 @@ class UserSettings {
           (json['minimumAltitude'] as num?)?.toDouble() ?? 10.0,
       limitingMagnitude:
           (json['limitingMagnitude'] as num?)?.toDouble() ?? 6.0,
+      exoplanetMaxMagnitude:
+          (json['exoplanetMaxMagnitude'] as num?)?.toDouble() ?? 10.0,
       useUtc: (json['useUtc'] as bool?) ?? false,
+      notificationsEnabled: (json['notificationsEnabled'] as bool?) ?? true,
+      backgroundRefreshHours: (json['backgroundRefreshHours'] as int?) ?? 6,
     );
   }
 }

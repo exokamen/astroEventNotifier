@@ -35,7 +35,7 @@ class MeteorShowerEventsNotifier
     return catalogState.when(
       data: (catalog) {
         _compute(catalog, startDate);
-        return const AsyncValue.loading();
+        try { return state; } catch (_) { return const AsyncValue.loading(); }
       },
       loading: () => const AsyncValue.loading(),
       error: (e, st) => AsyncValue.error(e, st),
