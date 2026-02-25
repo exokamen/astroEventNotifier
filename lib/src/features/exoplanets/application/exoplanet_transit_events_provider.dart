@@ -234,7 +234,10 @@ class ExoplanetTransitEventsNotifier
     DateTime? egress,
   ) {
     final buf = StringBuffer('Transit of ${p.planetName}');
-    buf.write(' (V=${p.vMag.toStringAsFixed(2)})');
+    final sp = p.spectralType;
+    if (sp != null) {
+      buf.write(' ($sp)');
+    }
     if (p.transitDurationHours != null) {
       final durMin = (p.transitDurationHours! * 60).round();
       buf.write(', duration $durMin min');

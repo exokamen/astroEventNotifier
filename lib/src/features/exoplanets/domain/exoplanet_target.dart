@@ -28,6 +28,9 @@ class ExoplanetTarget {
   /// J2000 declination of the host star in degrees.
   final double decDeg;
 
+  /// MK spectral type of the host star, e.g. "K3V", or null if unknown.
+  final String? spectralType;
+
   const ExoplanetTarget({
     required this.planetName,
     required this.hostStar,
@@ -37,6 +40,7 @@ class ExoplanetTarget {
     required this.transitDurationHours,
     required this.raDeg,
     required this.decDeg,
+    required this.spectralType,
   });
 
   factory ExoplanetTarget.fromJson(Map<String, dynamic> json) {
@@ -49,6 +53,7 @@ class ExoplanetTarget {
       transitDurationHours: (json['dur'] as num?)?.toDouble(),
       raDeg: (json['ra'] as num).toDouble(),
       decDeg: (json['dec'] as num).toDouble(),
+      spectralType: json['sp'] as String?,
     );
   }
 }
