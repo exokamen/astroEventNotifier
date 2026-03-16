@@ -14,7 +14,10 @@ final backgroundRefreshProvider = Provider<void>((ref) {
   final enabled = settings.notificationsEnabled && hours > 0;
 
   if (enabled) {
-    registerBackgroundRefresh(intervalHours: hours);
+    registerBackgroundRefresh(
+      intervalHours: hours,
+      requireWifi: !settings.allowMobileData,
+    );
   } else {
     cancelBackgroundRefresh();
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'features/background/application/background_refresh_provider.dart';
+import 'features/catalog_update/application/catalog_update_provider.dart';
 import 'features/notifications/application/notification_provider.dart';
 import 'routing/app_router.dart';
 
@@ -19,6 +20,10 @@ class AstroApp extends ConsumerWidget {
     // Eagerly activate the background refresh watcher so it
     // registers / cancels the periodic WorkManager task.
     ref.watch(backgroundRefreshProvider);
+
+    // Trigger a silent catalog update on app launch (WiFi-only by default).
+    // Runs asynchronously — does not block the UI.
+    ref.watch(catalogAutoUpdateProvider);
 
     return MaterialApp.router(
       title: 'AstroApp',

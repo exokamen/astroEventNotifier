@@ -10,6 +10,7 @@ import '../../ephemeris/application/meteor_shower_provider.dart';
 import '../../ephemeris/application/planet_events_provider.dart';
 import '../../exoplanets/application/exoplanet_transit_events_provider.dart';
 import '../../iss/application/iss_passes_provider.dart';
+import '../../variable_stars/application/variable_star_events_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../domain/astro_event.dart';
 
@@ -33,6 +34,7 @@ class UpcomingEventsNotifier
     final asteroidState = ref.watch(asteroidEventsProvider);
     final cometState = ref.watch(cometEventsProvider);
     final exoplanetState = ref.watch(exoplanetTransitEventsProvider);
+    final variableStarState = ref.watch(variableStarEventsProvider);
     final settings = ref.watch(settingsProvider);
 
     // If any source is loading, show loading.
@@ -43,7 +45,8 @@ class UpcomingEventsNotifier
         eclipseState is AsyncLoading ||
         asteroidState is AsyncLoading ||
         cometState is AsyncLoading ||
-        exoplanetState is AsyncLoading) {
+        exoplanetState is AsyncLoading ||
+        variableStarState is AsyncLoading) {
       return const AsyncValue.loading();
     }
 
@@ -96,6 +99,12 @@ class UpcomingEventsNotifier
         (exoplanetState as AsyncError).stackTrace,
       );
     }
+    if (variableStarState is AsyncError) {
+      return AsyncValue.error(
+        (variableStarState as AsyncError).error,
+        (variableStarState as AsyncError).stackTrace,
+      );
+    }
 
     final lunarEvents = lunarState.value ?? [];
     final meteorEvents = meteorState.value ?? [];
@@ -105,6 +114,7 @@ class UpcomingEventsNotifier
     final asteroidEvents = asteroidState.value ?? [];
     final cometEvents = cometState.value ?? [];
     final exoplanetEvents = exoplanetState.value ?? [];
+    final variableStarEvents = variableStarState.value ?? [];
 
     // Merge and filter by user-enabled categories.
     final selectedDate = ref.watch(selectedDateProvider);
@@ -122,6 +132,7 @@ class UpcomingEventsNotifier
       ...asteroidEvents,
       ...cometEvents,
       ...exoplanetEvents,
+      ...variableStarEvents,
     ].where((e) => enabledCategories.contains(e.category));
     // When viewing today, only show future events.
     if (isToday) {
@@ -147,5 +158,6 @@ class UpcomingEventsNotifier
     ref.read(asteroidEventsProvider.notifier).refresh();
     ref.read(cometEventsProvider.notifier).refresh();
     ref.read(exoplanetTransitEventsProvider.notifier).refresh();
+    ref.read(variableStarEventsProvider.notifier).refresh();
   }
 }

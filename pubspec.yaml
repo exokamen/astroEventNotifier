@@ -29,6 +29,7 @@ dependencies:
 
   # Networking
   dio: ^5.9.1
+  connectivity_plus: ^6.1.4
 
   # Local storage
   hive: ^2.2.3
@@ -63,6 +64,8 @@ flutter:
     - assets/data/minor_bodies.json
     # Exoplanet transit catalog
     - assets/data/exoplanet_transits.json
+    # Variable star catalog
+    - assets/data/variable_stars.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

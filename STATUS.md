@@ -1,6 +1,6 @@
 # AstroApp — Project Status
 
-> Last updated: 20 February 2026
+> Last updated: 4 March 2026
 
 ## Overall Progress
 
@@ -9,9 +9,10 @@
 | **Phase 1** | Project scaffold, location feature, settings feature | ✅ Complete |
 | **Phase 2** | Deterministic events (ephemeris, lunar, meteors, planet rise/set, ISS, eclipses, timeline UI) | ✅ Complete |
 | **Phase 3** | Notification scheduling, background refresh | ✅ Complete |
-| **Phase 4** | Semi-dynamic catalog events (comets, asteroids, exoplanets) | ❌ Not started |
-| **Phase 5** | Real-time transients (backend relay, FCM, solar flares) | ❌ Not started |
-| **Phase 6** | Sky map, observability scoring, UX tiers | ❌ Not started |
+| **Phase 4** | Semi-dynamic catalog events (comets, asteroids, exoplanets, variable stars) | ✅ Complete |
+| **Phase 5** | Online catalog updates (WiFi-only auto-update, mobile data toggle, staleness indicators) | ✅ Complete |
+| **Phase 6** | Real-time transients (GitHub Actions backend, FCM, solar flares) | 🔧 In progress |
+| **Phase 7** | Polish & advanced features (sky map, observatory mode, observability scoring) | ❌ Not started |
 
 ## Phase 1 — What's Implemented
 
@@ -136,7 +137,7 @@
 2. **Code generation unavailable** — `freezed`, `riverpod_generator`, `json_serializable`, and `riverpod_lint` have unresolvable version conflicts. All models and providers are hand-written.
 3. **`LocationScreen` routing inconsistency** — pushed via `Navigator.push()` from Settings rather than being a named GoRouter route.
 4. **README not customized** — still the default Flutter template.
-5. **No CI/CD** — no GitHub Actions workflows configured.
+5. **No CI/CD** — no build/test GitHub Actions workflows configured (transient polling workflow added in Phase 6).
 6. **EphemerisService not testable in `flutter test`** — requires FFI native library; needs integration tests or an on-device test runner.
 
 ## Next Up: Phase 4
@@ -151,22 +152,59 @@ Phase 4 (Semi-dynamic catalog events):
 1. ~~Comet ephemeris computation and event generation~~ ✅
 2. ~~Asteroid near-Earth approach predictions~~ ✅
 3. ~~Uranus & Neptune added to tracked planets~~ ✅
-4. Exoplanet transit predictions
-5. Variable star maxima — predict brightness peaks for RR Lyrae, Cepheids, and other bright periodic variables from a bundled/fetched catalog of epochs + periods
-6. Catalog data fetching and caching (see Phase 5)
+4. ~~Exoplanet transit predictions~~ ✅
+5. ~~Variable star maxima — predict brightness peaks for RR Lyrae, Cepheids, Miras, eclipsing binaries, and 2,659 other periodic variables from bundled GCVS catalog~~ ✅
+6. ~~Catalog data fetching and caching~~ ✅ (see Phase 5)
 
-## Phase 5 — Online Catalog Updates
+## Phase 5 — Online Catalog Updates ✅
 
 Daily catalog updates to keep comet discoveries, asteroid orbital elements, and TLE data fresh.
 
-1. **WiFi-only auto-update (default)** — On app launch / background refresh, fetch updated catalogs (MPC orbital elements, new comets, ISS TLE, etc.) silently over WiFi. No user interaction needed.
-2. **"Allow mobile data" toggle** — Off by default in Settings. When enabled, updates proceed on any connection, subject to the size guard below.
-3. **Large-download prompt** — If a pending update exceeds a configurable threshold (default ~10 MB), show a dialog on app open:
-   > *"A 12 MB catalog update is available. Download over mobile data?"*
-   > **[Not Now]** · **[Download]**
-   Applies only when on mobile data. WiFi downloads always proceed silently.
-4. **"Last updated" indicator** — Display the timestamp of the last successful catalog sync in Settings, so the user knows how fresh their data is.
-5. **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
+1. ~~**WiFi-only auto-update (default)**~~ ✅ — Silent catalog refresh on app launch via `CatalogUpdateService` + `ConnectivityService` (`connectivity_plus`). Updates MPC comet elements and ISS TLE.
+2. ~~**"Allow mobile data" toggle**~~ ✅ — `allowMobileData` field in `UserSettings`, toggle in Settings > Data & Updates. Background WorkManager task uses `NetworkType.unmetered` (WiFi) or `NetworkType.connected` (any) based on this setting.
+3. ~~**Large-download prompt**~~ N/A — Current catalogs are <1 MB each. Infrastructure supports it via `CatalogUpdateResult.skipped` when on mobile without permission.
+4. ~~**"Last updated" indicator**~~ ✅ — Settings > Data & Updates shows freshness summary + per-catalog detail sheet. "Update Now" button forces a refresh with snackbar feedback.
+5. ~~**Graceful staleness**~~ ✅ — Staleness banner on events screen ("Catalog data is X days old") shown when oldest catalog > 7 days. All services fall back to bundled/cached data on network failure.
+
+## Phase 6 — Real-Time Transients 🔧
+
+GitHub Actions polling backend + FCM push notifications for transient alerts.
+
+### Backend (`scripts/backend/`) ✅
+- **`poll_all.py`** — main entry point, runs two poll cycles per GitHub Actions invocation (~2.5 min effective latency)
+- **`poll_gcn.py`** — polls GCN Circulars index, classifies by event type (GRB, GW, neutrino, X-ray, FRB, supernova, optical, other), extracts magnitude/coordinates from body text. **No pre-filtering** — all circulars are forwarded.
+- **`poll_tns.py`** — polls IAU Transient Name Server for newly classified transients (optional, requires free bot API key)
+- **`poll_noaa.py`** — polls NOAA SWPC for solar flares (all classes) and planetary Kp index (geomagnetic storms). No API key needed.
+- **`send_fcm.py`** — sends per-type FCM topic messages with full event metadata in the data payload
+- **`state.py`** — persists last-seen watermarks in a private GitHub Gist
+- **`event_types.py`** — shared event type definitions and FCM topic names
+- **`requirements.txt`** — `requests`, `beautifulsoup4`, `firebase-admin`
+
+### GitHub Actions Workflow ✅
+- **`.github/workflows/poll_transients.yml`** — runs every 5 min on `schedule`, manual trigger via `workflow_dispatch`
+- Secrets needed: `FCM_SERVICE_ACCOUNT`, `STATE_GIST_ID`, `GIST_TOKEN`, optionally `TNS_API_KEY` / `TNS_BOT_ID` / `TNS_BOT_NAME`
+
+### GCN Event Types (all user-selectable)
+| Type key | FCM Topic | Description |
+|----------|-----------|-------------|
+| `grb` | `astro_gcn_grb` | Gamma-Ray Bursts |
+| `gw` | `astro_gcn_gw` | Gravitational Waves |
+| `neutrino` | `astro_gcn_neutrino` | Neutrinos |
+| `xray` | `astro_gcn_xray` | X-ray Transients |
+| `frb` | `astro_gcn_frb` | Fast Radio Bursts |
+| `supernova` | `astro_gcn_supernova` | Supernovae |
+| `optical` | `astro_gcn_optical` | Optical Transients |
+| `other` | `astro_gcn_other` | Other Transients |
+
+### Still TODO
+- [ ] Firebase project setup (Android `google-services.json`, FCM service account)
+- [ ] Flutter `firebase_messaging` + `firebase_core` integration
+- [ ] FCM topic subscription based on user settings (per GCN type toggle)
+- [ ] Magnitude threshold setting — client-side filtering of incoming alerts
+- [ ] Alerts feature screen (`lib/src/features/alerts/`)
+- [ ] Settings UI — GCN type toggles + magnitude slider
+- [ ] GitHub Gist creation for state persistence
+- [ ] GitHub repo secrets configuration
 
 ## Planned UX Improvements
 

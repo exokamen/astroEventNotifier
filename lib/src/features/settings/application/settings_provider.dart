@@ -74,6 +74,13 @@ class SettingsNotifier extends Notifier<UserSettings> {
     await repo.save(state);
   }
 
+  /// Enable or disable catalog updates over mobile/cellular data.
+  Future<void> setAllowMobileData(bool allowed) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(allowMobileData: allowed);
+    await repo.save(state);
+  }
+
   /// Update how often background refresh runs (hours). 0 = disabled.
   Future<void> setBackgroundRefreshHours(int hours) async {
     final repo = ref.read(settingsRepositoryProvider);

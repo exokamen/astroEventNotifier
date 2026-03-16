@@ -1,0 +1,39 @@
+name: Poll Transient Alerts
+
+on:
+  schedule:
+    # Every 5 minutes (GitHub Actions minimum interval).
+    - cron: '*/5 * * * *'
+  workflow_dispatch: # Allow manual triggering for testing.
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5 # Hard cap — ensures we never overlap.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: scripts/backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r scripts/backend/requirements.txt
+
+      - name: Run poll cycles
+        working-directory: scripts/backend
+        env:
+          # Secrets are configured in GitHub repo Settings → Secrets.
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          STATE_GIST_ID: ${{ secrets.STATE_GIST_ID }}
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          # Optional — TNS polling is skipped if these are not set.
+          TNS_API_KEY: ${{ secrets.TNS_API_KEY }}
+          TNS_BOT_ID: ${{ secrets.TNS_BOT_ID }}
+          TNS_BOT_NAME: ${{ secrets.TNS_BOT_NAME }}
+        run: python poll_all.py

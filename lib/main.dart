@@ -36,6 +36,7 @@ void main() async {
     if (settings.backgroundRefreshHours > 0 && settings.notificationsEnabled) {
       await registerBackgroundRefresh(
         intervalHours: settings.backgroundRefreshHours,
+        requireWifi: !settings.allowMobileData,
       );
     }
   }

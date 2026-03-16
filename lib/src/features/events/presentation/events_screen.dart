@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../catalog_update/application/catalog_update_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../application/events_provider.dart';
@@ -96,6 +97,9 @@ class EventsScreen extends ConsumerWidget {
             ),
           ),
 
+          // Staleness banner (shown when catalog data is old)
+          _StaleBanner(),
+
           // Events list
           Expanded(
             child: eventsAsync.when(
@@ -182,6 +186,47 @@ class _LocationBanner extends StatelessWidget {
   }
 }
 
+class _StaleBanner extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final freshnessAsync = ref.watch(catalogFreshnessProvider);
+    return freshnessAsync.when(
+      data: (freshness) {
+        final days = freshness.oldestStaleDays;
+        // Only show the banner when data is genuinely old (> 7 days).
+        if (days == null || days <= 7) return const SizedBox.shrink();
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          color: Theme.of(context).colorScheme.tertiaryContainer,
+          child: Row(
+            children: [
+              Icon(
+                Icons.update,
+                size: 14,
+                color: Theme.of(context).colorScheme.onTertiaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Catalog data is $days ${days == 1 ? 'day' : 'days'} old',
+                  style: TextStyle(
+                    color:
+                        Theme.of(context).colorScheme.onTertiaryContainer,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -260,6 +305,8 @@ class _EventCard extends StatelessWidget {
         icon = Icons.satellite_alt;
       case EventCategory.eclipses:
         icon = Icons.lens_blur;
+      case EventCategory.variableStars:
+        icon = Icons.auto_awesome;
       default:
         icon = Icons.star;
     }

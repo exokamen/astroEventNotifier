@@ -42,9 +42,14 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
 20. **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
 
 ### Phase 6 — Real-Time Transients (Backend Required)
-21. Build a **lightweight backend relay** (e.g., Python/FastAPI on Cloud Run) that subscribes to GCN Kafka streams and TNS feeds, filters by magnitude/type, and sends FCM push notifications to subscribed Android devices.
-22. Integrate **Firebase Cloud Messaging** in the app to receive transient alerts (supernovae, GRBs, gravitational wave events), display them in a dedicated "Alerts" feed, and compute whether the source is above the user's horizon.
-23. Add **solar flare / space weather alerts** — poll NOAA SWPC JSON API (`services.swpc.noaa.gov/json/`) from the background worker, notify on X-class flares or geomagnetic storm warnings. This can be client-side (no backend) since the API is free and simple.
+21. Build a **GitHub Actions polling backend** (`scripts/backend/`) that runs every 5 minutes (two cycles per run for ~2.5 min effective latency), polling GCN Circulars, TNS, and NOAA SWPC for new transient events. State is persisted in a private GitHub Gist. **No pre-filtering** — all events are classified by type and forwarded via FCM topic messages. The backend is 100% free on public repos.
+    - **GCN event types** (user toggles each independently): Gamma-Ray Bursts, Gravitational Waves, Neutrinos, X-ray Transients, Fast Radio Bursts, Supernovae, Optical Transients, Other.
+    - **TNS** (optional, requires free bot API key): newly classified transients.
+    - **NOAA SWPC**: solar flares (all classes) and geomagnetic storms (Kp index).
+22. Integrate **Firebase Cloud Messaging** in the app — subscribe to per-type FCM topics (`astro_gcn_grb`, `astro_gcn_gw`, etc.) based on user settings. Display alerts in a dedicated "Alerts" feed and compute whether the source is above the user's horizon.
+    - User can **enable/disable each GCN event type** individually (all-on / all-off supported).
+    - User sets a **magnitude threshold** — the app filters incoming alerts client-side.
+23. Add **solar flare / space weather alerts** — NOAA SWPC data is polled by the same GitHub Actions backend. Solar flare class and Kp index are included in FCM payloads for client-side filtering.
 
 ### Phase 7 — Polish & Advanced Features
 24. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
@@ -72,9 +77,9 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
 | Phase 1 — Scaffold & Core | ✅ Complete |
 | Phase 2 — Deterministic Events | ✅ Complete |
 | Phase 3 — Notifications & Background | ✅ Complete |
-| Phase 4 — Semi-Dynamic Catalog | 🟡 In progress (comets ✅, asteroids ✅, exoplanets ⬜, variable stars ⬜) |
-| Phase 5 — Online Catalog Updates | ⬜ Not started |
-| Phase 6 — Real-Time Transients | ⬜ Not started |
+| Phase 4 — Semi-Dynamic Catalog | ✅ Complete (comets ✅, asteroids ✅, exoplanets ✅, variable stars ✅) |
+| Phase 5 — Online Catalog Updates | ✅ Complete |
+| Phase 6 — Real-Time Transients | 🔧 In progress (backend complete, app integration next) |
 | Phase 7 — Polish & Advanced | ⬜ Not started |
 
 ---

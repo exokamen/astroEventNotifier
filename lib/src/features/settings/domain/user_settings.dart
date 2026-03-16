@@ -8,6 +8,7 @@ enum EventCategory {
   comets('Comets', 'Bright and newly-discovered comets'),
   asteroids('Asteroids', 'Bright and near-Earth asteroids'),
   exoplanetTransits('Exoplanet Transits', 'Known exoplanet transit events'),
+  variableStars('Variable Stars', 'Predicted maxima and minima of periodic variable stars'),
   solarFlares('Solar Flares', 'X-class solar flares and space weather'),
   transients('Transients', 'Supernovae, GRBs, and other transient events');
 
@@ -40,6 +41,10 @@ class UserSettings {
   /// Whether notifications are enabled globally.
   final bool notificationsEnabled;
 
+  /// Whether online catalog updates are allowed over mobile/cellular data.
+  /// When false (default), updates only proceed on WiFi or unmetered connections.
+  final bool allowMobileData;
+
   /// How often (in hours) the background worker reschedules notifications.
   /// 0 means background refresh is disabled.
   final int backgroundRefreshHours;
@@ -54,6 +59,7 @@ class UserSettings {
       EventCategory.comets,
       EventCategory.asteroids,
       EventCategory.exoplanetTransits,
+      EventCategory.variableStars,
     },
     this.notificationLeadMinutes = const [60, 15],
     this.minimumAltitude = 10.0,
@@ -61,6 +67,7 @@ class UserSettings {
     this.exoplanetMaxMagnitude = 10.0,
     this.useUtc = false,
     this.notificationsEnabled = true,
+    this.allowMobileData = false,
     this.backgroundRefreshHours = 6,
   });
 
@@ -72,6 +79,7 @@ class UserSettings {
     double? exoplanetMaxMagnitude,
     bool? useUtc,
     bool? notificationsEnabled,
+    bool? allowMobileData,
     int? backgroundRefreshHours,
   }) {
     return UserSettings(
@@ -84,6 +92,7 @@ class UserSettings {
           exoplanetMaxMagnitude ?? this.exoplanetMaxMagnitude,
       useUtc: useUtc ?? this.useUtc,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      allowMobileData: allowMobileData ?? this.allowMobileData,
       backgroundRefreshHours:
           backgroundRefreshHours ?? this.backgroundRefreshHours,
     );
@@ -102,6 +111,7 @@ class UserSettings {
         'exoplanetMaxMagnitude': exoplanetMaxMagnitude,
         'useUtc': useUtc,
         'notificationsEnabled': notificationsEnabled,
+        'allowMobileData': allowMobileData,
         'backgroundRefreshHours': backgroundRefreshHours,
       };
 
@@ -154,6 +164,7 @@ class UserSettings {
           (json['exoplanetMaxMagnitude'] as num?)?.toDouble() ?? 10.0,
       useUtc: (json['useUtc'] as bool?) ?? false,
       notificationsEnabled: (json['notificationsEnabled'] as bool?) ?? true,
+      allowMobileData: (json['allowMobileData'] as bool?) ?? false,
       backgroundRefreshHours: (json['backgroundRefreshHours'] as int?) ?? 6,
     );
   }

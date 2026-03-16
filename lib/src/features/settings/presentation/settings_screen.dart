@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/settings_provider.dart';
 import '../domain/user_settings.dart';
+import '../../catalog_update/application/catalog_update_provider.dart';
 import '../../location/presentation/location_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -198,6 +199,31 @@ class SettingsScreen extends ConsumerWidget {
 
           const Divider(),
 
+          // Data & Updates
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Data & Updates',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          SwitchListTile(
+            title: const Text('Allow Mobile Data'),
+            subtitle: Text(
+              settings.allowMobileData
+                  ? 'Catalog updates use any connection'
+                  : 'Catalog updates use WiFi only',
+            ),
+            secondary: const Icon(Icons.cell_tower),
+            value: settings.allowMobileData,
+            onChanged: (v) {
+              ref.read(settingsProvider.notifier).setAllowMobileData(v);
+            },
+          ),
+          _CatalogFreshnessWidget(),
+
+          const Divider(),
+
           // About
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -212,6 +238,114 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text('v0.1.0 • Open source under MIT license'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Catalog freshness widget
+// ---------------------------------------------------------------------------
+
+class _CatalogFreshnessWidget extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final freshnessAsync = ref.watch(catalogFreshnessProvider);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        freshnessAsync.when(
+          data: (freshness) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const SizedBox(width: 24),
+                  title: const Text('Last Updated'),
+                  subtitle: Text(freshness.summary),
+                  trailing: const Icon(Icons.info_outline, size: 18),
+                  onTap: () => _showFreshnessDetails(
+                    context, freshness.details,
+                  ),
+                ),
+              ],
+            );
+          },
+          loading: () => const ListTile(
+            leading: SizedBox(width: 24),
+            title: Text('Last Updated'),
+            subtitle: Text('Checking…'),
+          ),
+          error: (_, _) => const ListTile(
+            leading: SizedBox(width: 24),
+            title: Text('Last Updated'),
+            subtitle: Text('Unable to read'),
+          ),
+        ),
+        ListTile(
+          leading: const SizedBox(width: 24),
+          title: const Text('Update Now'),
+          trailing: const Icon(Icons.sync),
+          onTap: () => _updateNow(context, ref),
+        ),
+      ],
+    );
+  }
+
+  void _showFreshnessDetails(
+    BuildContext context,
+    List details,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Catalog Details',
+              style: Theme.of(ctx).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            ...details.map(
+              (d) => ListTile(
+                dense: true,
+                title: Text(d.name),
+                trailing: Text(d.statusText),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _updateNow(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Updating catalogs…'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+
+    final service = ref.read(catalogUpdateServiceProvider);
+    final settings = ref.read(settingsProvider);
+    final result = await service.updateAll(
+      allowMobileData: settings.allowMobileData,
+      forceRefresh: true,
+    );
+
+    ref.invalidate(catalogFreshnessProvider);
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(result.message),
+        duration: const Duration(seconds: 3),
       ),
     );
   }

@@ -3,7 +3,9 @@ import 'dart:io' show Platform;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../../ephemeris/data/minor_body_update_service.dart';
 import '../../events/data/event_cache_repository.dart';
+import '../../iss/data/iss_service.dart';
 import '../../notifications/data/notification_service.dart';
 import '../../settings/data/settings_repository.dart';
 
@@ -48,6 +50,21 @@ void callbackDispatcher() {
       final cacheRepo = EventCacheRepository(cacheBox);
       final events = cacheRepo.load();
 
+      // ---- Refresh online catalogs (if network available) ----
+      // WorkManager's NetworkType constraint already ensures we have the
+      // right kind of connection (unmetered/WiFi vs any), so we simply
+      // call the update services and let them handle staleness checks.
+      try {
+        await MinorBodyUpdateService().fetchComets();
+      } catch (_) {
+        // Non-fatal — continue with cached data.
+      }
+      try {
+        await IssService().fetchIssTle();
+      } catch (_) {
+        // Non-fatal — continue with cached data.
+      }
+
       // ---- Reschedule notifications ----
       final notificationService = NotificationService();
       await notificationService.initialize();
@@ -72,7 +89,13 @@ void callbackDispatcher() {
 /// [intervalHours] controls how often the system will wake the task.
 /// Android guarantees at **minimum** 15 minutes between invocations;
 /// values below that are clamped by the OS.
-Future<void> registerBackgroundRefresh({int intervalHours = 6}) async {
+///
+/// [requireWifi] — when true (default), the task only runs on unmetered
+/// connections (WiFi/Ethernet). When false, any network connection suffices.
+Future<void> registerBackgroundRefresh({
+  int intervalHours = 6,
+  bool requireWifi = true,
+}) async {
   if (!Platform.isAndroid && !Platform.isIOS) return;
   await Workmanager().cancelByUniqueName(kBackgroundRefreshTask);
   await Workmanager().registerPeriodicTask(
@@ -80,7 +103,10 @@ Future<void> registerBackgroundRefresh({int intervalHours = 6}) async {
     kBackgroundRefreshTask,
     frequency: Duration(hours: intervalHours),
     constraints: Constraints(
-      networkType: NetworkType.notRequired,
+      // Use unmetered (WiFi) by default; connected (any) when mobile data
+      // is allowed. This lets the OS gate the task before our code runs.
+      networkType:
+          requireWifi ? NetworkType.unmetered : NetworkType.connected,
       requiresBatteryNotLow: false,
       requiresCharging: false,
     ),
