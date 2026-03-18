@@ -1,13 +1,13 @@
-## Plan: Flutter Astronomy App — Phased Implementation
+## Plan: StarGAZER — Phased Implementation
 
-A notification-first astronomy app built in Flutter for **Android**, phased from easiest (local-only, deterministic computation) to hardest (real-time transient alerts requiring backend infrastructure). Uses `sweph` for ephemeris, `sgp4_sdp4` for satellites, Riverpod for state management, and a feature-first architecture.
+StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astronomy app built in Flutter for **Android**, phased from easiest (local-only, deterministic computation) to hardest (real-time transient alerts requiring backend infrastructure). Uses `sweph` for ephemeris, `sgp4_sdp4` for satellites, Riverpod for state management, and a feature-first architecture.
 
 **Open source on GitHub under the MIT license.**
 
 ---
 
 ### Phase 1 — Project Scaffold & Core Infrastructure
-1. Initialize Flutter project in `astro_app/` with `flutter create` (Android only), add core dependencies: `flutter_riverpod`, `go_router`, `flutter_local_notifications`, `sweph`, `sgp4_sdp4`, `geolocator`, `dio`, `hive` (local storage).
+1. Initialize Flutter project with `flutter create` (Android only), add core dependencies: `flutter_riverpod`, `go_router`, `flutter_local_notifications`, `sweph`, `sgp4_sdp4`, `geolocator`, `dio`, `hive` (local storage).
 2. Set up **feature-first folder structure** under `lib/src/features/` with features: `location`, `ephemeris`, `events`, `notifications`, `settings` — each containing `data/`, `domain/`, `application/`, and `presentation/` layers.
 3. Implement the **location feature** — GPS permission flow, user location provider (Riverpod), manual location override.
 4. Implement the **settings feature** — notification preferences model, event category toggles, magnitude thresholds, persisted via Hive.
@@ -42,20 +42,28 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
 20. **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
 
 ### Phase 6 — Real-Time Transients (Backend Required)
-21. Build a **GitHub Actions polling backend** (`scripts/backend/`) that runs every 5 minutes (two cycles per run for ~2.5 min effective latency), polling GCN Circulars, TNS, and NOAA SWPC for new transient events. State is persisted in a private GitHub Gist. **No pre-filtering** — all events are classified by type and forwarded via FCM topic messages. The backend is 100% free on public repos.
+21. Build a **GitHub Actions polling backend** (`scripts/backend/`) that runs every 5 minutes (two cycles per run for ~2.5 min effective latency), consuming GCN Notices (via `gcn-kafka`), polling TNS, and NOAA SWPC for new transient events. State is persisted in a private GitHub Gist (GCN offsets are managed by Kafka consumer groups). **No pre-filtering** — all events are classified by type and forwarded via FCM topic messages. The backend is 100% free on public repos.
     - **GCN event types** (user toggles each independently): Gamma-Ray Bursts, Gravitational Waves, Neutrinos, X-ray Transients, Fast Radio Bursts, Supernovae, Optical Transients, Other.
     - **TNS** (optional, requires free bot API key): newly classified transients.
     - **NOAA SWPC**: solar flares (all classes) and geomagnetic storms (Kp index).
 22. Integrate **Firebase Cloud Messaging** in the app — subscribe to per-type FCM topics (`astro_gcn_grb`, `astro_gcn_gw`, etc.) based on user settings. Display alerts in a dedicated "Alerts" feed and compute whether the source is above the user's horizon.
     - User can **enable/disable each GCN event type** individually (all-on / all-off supported).
     - User sets a **magnitude threshold** — the app filters incoming alerts client-side.
-23. Add **solar flare / space weather alerts** — NOAA SWPC data is polled by the same GitHub Actions backend. Solar flare class and Kp index are included in FCM payloads for client-side filtering.
+23. **Testing & validation** for Phase 6:
+    - **Unit tests**: `TransientAlert.fromFcmData()` with GCN / NOAA / TNS payloads, `AlertType.fromEventType()` mapping, `AlertRepository` add/dedup/markRead/cap, `UserSettings` round-trip with `enabledAlertTypes` / `alertMagnitudeThreshold`, magnitude-filter logic.
+    - **Backend integration** (local Python): `python poll_all.py --once` without FCM credentials logs "would send" for each alert — verifies polling + classification.
+    - **FCM end-to-end** (device): Create Firebase project, register Android app, download `google-services.json`, send test topic message from Firebase Console, verify alert appears in Alerts tab.
+    - **Topic subscription verification**: Toggle types on/off in Settings, confirm subscribe/unsubscribe in logcat, verify persistence across restarts.
+    - **Edge cases**: 500+ alert cap trimming, first-launch default settings migration, background notification tap opens alert, graceful degradation without `google-services.json`.
+24. Add **solar flare / space weather alerts** — NOAA SWPC data is polled by the same GitHub Actions backend. Solar flare class and Kp index are included in FCM payloads for client-side filtering.
+
+> **TODO**: TNS account (wis-tns.org) is awaiting moderator approval. Once approved, add `TNS_API_KEY`, `TNS_BOT_ID`, and `TNS_BOT_NAME` to the GitHub Actions secrets.
 
 ### Phase 7 — Polish & Advanced Features
-24. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
-25. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
-26. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
-27. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
+25. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
+26. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
+27. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
+28. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
     - Background: true black (`#000000`)
     - Primary text & icons: deep red (`#CC0000`) at full opacity
     - Secondary text: dim red (`#880000`)
@@ -65,8 +73,8 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
     - Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
     - All charts, icons, and the future sky map must respect the red-only palette
     - Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
-28. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
-29. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
+29. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
+30. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
 
 ---
 
@@ -79,7 +87,7 @@ A notification-first astronomy app built in Flutter for **Android**, phased from
 | Phase 3 — Notifications & Background | ✅ Complete |
 | Phase 4 — Semi-Dynamic Catalog | ✅ Complete (comets ✅, asteroids ✅, exoplanets ✅, variable stars ✅) |
 | Phase 5 — Online Catalog Updates | ✅ Complete |
-| Phase 6 — Real-Time Transients | 🔧 In progress (backend complete, app integration next) |
+| Phase 6 — Real-Time Transients | 🔧 In progress (backend complete, FCM app integration complete, testing & NOAA step 24 next) |
 | Phase 7 — Polish & Advanced | ⬜ Not started |
 
 ---

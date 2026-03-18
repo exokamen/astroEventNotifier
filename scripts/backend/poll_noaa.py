@@ -50,7 +50,7 @@ def _poll_flares(last_ids: list[str]) -> tuple[list[dict], list[str]]:
     try:
         resp = requests.get(
             FLARE_URL,
-            headers={"User-Agent": "AstroApp-Backend/1.0"},
+            headers={"User-Agent": "StarGAZER-Backend/1.0"},
             timeout=15,
         )
         resp.raise_for_status()
@@ -113,7 +113,7 @@ def _poll_kp(last_timestamp: str) -> tuple[list[dict], str]:
     try:
         resp = requests.get(
             KP_URL,
-            headers={"User-Agent": "AstroApp-Backend/1.0"},
+            headers={"User-Agent": "StarGAZER-Backend/1.0"},
             timeout=15,
         )
         resp.raise_for_status()

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 
+import '../../alerts/domain/alert_type.dart';
 import '../data/settings_repository.dart';
 import '../domain/user_settings.dart';
 
@@ -85,6 +86,40 @@ class SettingsNotifier extends Notifier<UserSettings> {
   Future<void> setBackgroundRefreshHours(int hours) async {
     final repo = ref.read(settingsRepositoryProvider);
     state = state.copyWith(backgroundRefreshHours: hours);
+    await repo.save(state);
+  }
+
+  /// Toggle a single transient alert type on or off.
+  Future<void> toggleAlertType(AlertType type) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    final current = Set<AlertType>.from(state.enabledAlertTypes);
+    if (current.contains(type)) {
+      current.remove(type);
+    } else {
+      current.add(type);
+    }
+    state = state.copyWith(enabledAlertTypes: current);
+    await repo.save(state);
+  }
+
+  /// Enable all transient alert types.
+  Future<void> enableAllAlertTypes() async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(enabledAlertTypes: Set.of(AlertType.values));
+    await repo.save(state);
+  }
+
+  /// Disable all transient alert types.
+  Future<void> disableAllAlertTypes() async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(enabledAlertTypes: const {});
+    await repo.save(state);
+  }
+
+  /// Update the client-side magnitude threshold for transient alerts.
+  Future<void> setAlertMagnitudeThreshold(double? threshold) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(alertMagnitudeThreshold: () => threshold);
     await repo.save(state);
   }
 }

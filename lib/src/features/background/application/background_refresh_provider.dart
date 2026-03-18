@@ -6,7 +6,7 @@ import '../data/background_refresh_service.dart';
 /// Watches [settingsProvider] and registers / cancels the periodic
 /// WorkManager task whenever the relevant settings change.
 ///
-/// Eagerly activated in [AstroApp] alongside the notification scheduler.
+/// Eagerly activated in [StarGazerApp] alongside the notification scheduler.
 final backgroundRefreshProvider = Provider<void>((ref) {
   final settings = ref.watch(settingsProvider);
 

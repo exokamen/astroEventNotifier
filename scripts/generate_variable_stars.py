@@ -171,7 +171,7 @@ def fetch_url(url, retries=3):
     for attempt in range(retries):
         try:
             req = urllib.request.Request(
-                url, headers={"User-Agent": "AstroApp/1.0"}
+                url, headers={"User-Agent": "StarGAZER/1.0"}
             )
             with urllib.request.urlopen(req, timeout=60, context=_ctx) as resp:
                 return resp.read().decode("utf-8")

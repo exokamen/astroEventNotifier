@@ -20,7 +20,7 @@ TNS_API_URL = "https://www.wis-tns.org/api/get"
 
 def _tns_headers() -> dict:
     bot_id = os.environ.get("TNS_BOT_ID", "")
-    bot_name = os.environ.get("TNS_BOT_NAME", "AstroApp")
+    bot_name = os.environ.get("TNS_BOT_NAME", "StarGAZER")
     return {
         "User-Agent": (
             f'tns_marker{{"tns_id": {bot_id}, '
@@ -68,7 +68,7 @@ def poll_tns(last_report_id: int) -> tuple[list[dict], int]:
     if not results:
         return [], last_report_id
 
-    topic = TNS_EVENT_TYPES["tns_transient"]["fcm_topic"]
+    topic = TNS_EVENT_TYPES["transient"]["fcm_topic"]
     alerts: list[dict] = []
     new_last_id = last_report_id
 
@@ -84,7 +84,7 @@ def poll_tns(last_report_id: int) -> tuple[list[dict], int]:
 
         alert = {
             "source": "tns",
-            "event_type": "tns_transient",
+            "event_type": "transient",
             "fcm_topic": topic,
             "tns_id": str(obj_id),
             "name": obj_name,

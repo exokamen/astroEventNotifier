@@ -1,5 +1,5 @@
-name: astro_app
-description: "Event-driven astronomy app with notifications for skywatchers."
+name: stargazer
+description: "StarGAZER — GCN Alerts, Zenith Events & Reminders for skywatchers."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -23,6 +23,10 @@ dependencies:
   # Notifications
   flutter_local_notifications: ^20.0.0
 
+  # Firebase (push notifications for transient alerts)
+  firebase_core: ^3.13.0
+  firebase_messaging: ^15.2.5
+
   # Location
   geolocator: ^14.0.2
   permission_handler: ^12.0.1
@@ -40,6 +44,7 @@ dependencies:
   intl: ^0.20.2
   timezone: ^0.10.1
   workmanager: ^0.9.0+3
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

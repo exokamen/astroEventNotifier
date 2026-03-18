@@ -1,4 +1,4 @@
-package com.astroapp.astro_app
+package com.stargazer.app
 
 import io.flutter.embedding.android.FlutterActivity
 

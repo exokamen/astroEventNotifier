@@ -1,6 +1,8 @@
-# astro_app
+# StarGAZER
 
-A new Flutter project.
+**Star** **G**CN **A**lerts, **Z**enith **E**vents & **R**eminders
+
+An astronomy calendar and real-time alert app for Android, covering everything from amateur-interest events (planet visibility, meteor showers, ISS passes) to professional-level observations (exoplanet transits, GRB/GW notices, space weather).
 
 ## Getting Started
 

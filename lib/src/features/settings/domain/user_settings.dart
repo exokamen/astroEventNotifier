@@ -1,3 +1,5 @@
+import '../../alerts/domain/alert_type.dart';
+
 /// Categories of astronomical events the user can subscribe to.
 enum EventCategory {
   lunarPhases('Lunar Phases', 'Moon phases and key lunar events'),
@@ -49,6 +51,14 @@ class UserSettings {
   /// 0 means background refresh is disabled.
   final int backgroundRefreshHours;
 
+  /// Which transient alert types the user wants to receive via FCM.
+  /// Defaults to all types enabled.
+  final Set<AlertType> enabledAlertTypes;
+
+  /// Client-side magnitude threshold for transient alerts.
+  /// Alerts fainter than this are hidden. Null means no filtering.
+  final double? alertMagnitudeThreshold;
+
   const UserSettings({
     this.enabledCategories = const {
       EventCategory.lunarPhases,
@@ -69,6 +79,20 @@ class UserSettings {
     this.notificationsEnabled = true,
     this.allowMobileData = false,
     this.backgroundRefreshHours = 6,
+    this.enabledAlertTypes = const {
+      AlertType.grb,
+      AlertType.gw,
+      AlertType.neutrino,
+      AlertType.xray,
+      AlertType.frb,
+      AlertType.supernova,
+      AlertType.optical,
+      AlertType.gcnOther,
+      AlertType.solarFlare,
+      AlertType.geomagnetic,
+      AlertType.tnsTransient,
+    },
+    this.alertMagnitudeThreshold,
   });
 
   UserSettings copyWith({
@@ -81,6 +105,8 @@ class UserSettings {
     bool? notificationsEnabled,
     bool? allowMobileData,
     int? backgroundRefreshHours,
+    Set<AlertType>? enabledAlertTypes,
+    double? Function()? alertMagnitudeThreshold,
   }) {
     return UserSettings(
       enabledCategories: enabledCategories ?? this.enabledCategories,
@@ -95,6 +121,10 @@ class UserSettings {
       allowMobileData: allowMobileData ?? this.allowMobileData,
       backgroundRefreshHours:
           backgroundRefreshHours ?? this.backgroundRefreshHours,
+      enabledAlertTypes: enabledAlertTypes ?? this.enabledAlertTypes,
+      alertMagnitudeThreshold: alertMagnitudeThreshold != null
+          ? alertMagnitudeThreshold()
+          : this.alertMagnitudeThreshold,
     );
   }
 
@@ -113,6 +143,9 @@ class UserSettings {
         'notificationsEnabled': notificationsEnabled,
         'allowMobileData': allowMobileData,
         'backgroundRefreshHours': backgroundRefreshHours,
+        'enabledAlertTypes':
+            enabledAlertTypes.map((t) => t.name).toList(),
+        'alertMagnitudeThreshold': alertMagnitudeThreshold,
       };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) {
@@ -166,6 +199,24 @@ class UserSettings {
       notificationsEnabled: (json['notificationsEnabled'] as bool?) ?? true,
       allowMobileData: (json['allowMobileData'] as bool?) ?? false,
       backgroundRefreshHours: (json['backgroundRefreshHours'] as int?) ?? 6,
+      enabledAlertTypes: _parseAlertTypes(json),
+      alertMagnitudeThreshold:
+          (json['alertMagnitudeThreshold'] as num?)?.toDouble(),
     );
+  }
+
+  static Set<AlertType> _parseAlertTypes(Map<String, dynamic> json) {
+    final names =
+        (json['enabledAlertTypes'] as List?)?.cast<String>();
+    if (names == null) {
+      // First run / migration — enable all types by default.
+      return Set.of(AlertType.values);
+    }
+    return names
+        .map((n) => AlertType.values.firstWhere(
+              (t) => t.name == n,
+              orElse: () => AlertType.gcnOther,
+            ))
+        .toSet();
   }
 }

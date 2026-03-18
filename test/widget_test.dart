@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:astro_app/src/features/settings/domain/user_settings.dart';
-import 'package:astro_app/src/features/location/domain/geo_location.dart';
+import 'package:stargazer/src/features/settings/domain/user_settings.dart';
+import 'package:stargazer/src/features/location/domain/geo_location.dart';
 
 void main() {
   group('GeoLocation', () {

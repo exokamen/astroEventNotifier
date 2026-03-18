@@ -1,11 +1,15 @@
 import 'dart:io' show Platform;
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'src/app.dart';
+import 'src/features/alerts/data/alert_repository.dart';
+import 'src/features/alerts/data/fcm_service.dart';
 import 'src/features/background/data/background_refresh_service.dart';
 import 'src/features/events/data/event_cache_repository.dart';
 import 'src/features/notifications/application/notification_provider.dart';
@@ -21,6 +25,17 @@ void main() async {
   // Open required Hive boxes
   await Hive.openBox('settings');
   await Hive.openBox(EventCacheRepository.boxName);
+  await Hive.openBox(AlertRepository.boxName);
+
+  // Initialize Firebase (FCM for transient push alerts).
+  // Requires google-services.json in android/app/.
+  try {
+    await Firebase.initializeApp();
+    firebaseAvailable = true;
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  } catch (e) {
+    debugPrint('Firebase init skipped (no google-services.json?): $e');
+  }
 
   // Initialize local notifications
   final notificationService = NotificationService();
@@ -50,7 +65,7 @@ void main() async {
         // Inject the pre-initialized notification service.
         notificationServiceProvider.overrideWithValue(notificationService),
       ],
-      child: const AstroApp(),
+      child: const StarGazerApp(),
     ),
   );
 }

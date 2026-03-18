@@ -73,7 +73,7 @@ def send_alert(alert: dict) -> None:
 def _title(alert: dict) -> str:
     source = alert.get("source", "")
     if source == "gcn":
-        return alert.get("subject", "New GCN Circular")[:100]
+        return alert.get("subject", "New GCN Notice")[:100]
     if source == "tns":
         name = alert.get("name", "Unknown")
         obj_type = alert.get("object_type", "transient")
@@ -82,7 +82,7 @@ def _title(alert: dict) -> str:
         if alert.get("event_type") == "solar_flare":
             return f"Solar Flare: {alert.get('flare_class', '?')}-class"
         return f"Geomagnetic Storm: Kp {alert.get('kp_index', '?')}"
-    return "AstroApp Alert"
+    return "StarGAZER Alert"
 
 
 def _body(alert: dict) -> str:

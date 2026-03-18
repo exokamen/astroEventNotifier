@@ -32,6 +32,9 @@ jobs:
           FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
           STATE_GIST_ID: ${{ secrets.STATE_GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          # GCN Notices — register at https://gcn.nasa.gov/quickstart
+          GCN_CLIENT_ID: ${{ secrets.GCN_CLIENT_ID }}
+          GCN_CLIENT_SECRET: ${{ secrets.GCN_CLIENT_SECRET }}
           # Optional — TNS polling is skipped if these are not set.
           TNS_API_KEY: ${{ secrets.TNS_API_KEY }}
           TNS_BOT_ID: ${{ secrets.TNS_BOT_ID }}

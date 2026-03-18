@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:astro_app/src/features/ephemeris/domain/meteor_shower.dart';
-import 'package:astro_app/src/features/events/domain/astro_event.dart';
-import 'package:astro_app/src/features/iss/domain/iss_pass.dart';
-import 'package:astro_app/src/features/settings/domain/user_settings.dart';
+import 'package:stargazer/src/features/ephemeris/domain/meteor_shower.dart';
+import 'package:stargazer/src/features/events/domain/astro_event.dart';
+import 'package:stargazer/src/features/iss/domain/iss_pass.dart';
+import 'package:stargazer/src/features/settings/domain/user_settings.dart';
 
 void main() {
   group('MeteorShower', () {

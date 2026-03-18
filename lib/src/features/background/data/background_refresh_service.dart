@@ -14,10 +14,10 @@ import '../../settings/data/settings_repository.dart';
 // ---------------------------------------------------------------------------
 
 /// Unique name for the periodic background-refresh task.
-const kBackgroundRefreshTask = 'com.astroapp.backgroundRefresh';
+const kBackgroundRefreshTask = 'com.stargazer.backgroundRefresh';
 
 /// Unique name for the one-shot "refresh now" task.
-const kImmediateRefreshTask = 'com.astroapp.immediateRefresh';
+const kImmediateRefreshTask = 'com.stargazer.immediateRefresh';
 
 // ---------------------------------------------------------------------------
 // Top-level callback dispatcher (must be a top-level or static function)

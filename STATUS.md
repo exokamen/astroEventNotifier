@@ -1,4 +1,4 @@
-# AstroApp — Project Status
+# StarGAZER — Project Status
 
 > Last updated: 4 March 2026
 
@@ -84,7 +84,7 @@
   - Caps at 490 pending alarms (Android limit ≈ 500)
   - `AndroidScheduleMode.inexactAllowWhileIdle` for battery-friendly scheduling
 - **`notificationServiceProvider`** — Riverpod `Provider`, overridden in `main.dart` with pre-initialized instance
-- **`notificationSchedulerProvider`** — Riverpod `Provider<void>` that watches `upcomingEventsProvider` + `settingsProvider`, calls `scheduleAll()` on every change; eagerly activated by `AstroApp`
+- **`notificationSchedulerProvider`** — Riverpod `Provider<void>` that watches `upcomingEventsProvider` + `settingsProvider`, calls `scheduleAll()` on every change; eagerly activated by `StarGazerApp`
 - **Settings integration** — `notificationsEnabled` toggle + lead-time chip picker in SettingsScreen
 - **Android manifest** — `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED` permissions + boot/scheduled notification receivers
 
@@ -94,7 +94,7 @@
   - Re-opens Hive boxes, reads cached events + settings
   - Reschedules local notifications via `NotificationService.scheduleAll()`
   - `registerBackgroundRefresh(intervalHours)` / `cancelBackgroundRefresh()` helpers
-- **`backgroundRefreshProvider`** — Riverpod `Provider<void>` that watches settings and registers/cancels the periodic WorkManager task; eagerly activated in `AstroApp`
+- **`backgroundRefreshProvider`** — Riverpod `Provider<void>` that watches settings and registers/cancels the periodic WorkManager task; eagerly activated in `StarGazerApp`
 - **Settings integration** — `backgroundRefreshHours` field in `UserSettings` (default 6h), radio-button picker in SettingsScreen (Disabled, 1h, 3h, 6h, 12h, 24h)
 - **Architecture note** — full ephemeris recomputation (sweph FFI + assets) only runs in-app; background worker uses the last cached event list to keep notifications aligned
 
@@ -172,17 +172,17 @@ GitHub Actions polling backend + FCM push notifications for transient alerts.
 
 ### Backend (`scripts/backend/`) ✅
 - **`poll_all.py`** — main entry point, runs two poll cycles per GitHub Actions invocation (~2.5 min effective latency)
-- **`poll_gcn.py`** — polls GCN Circulars index, classifies by event type (GRB, GW, neutrino, X-ray, FRB, supernova, optical, other), extracts magnitude/coordinates from body text. **No pre-filtering** — all circulars are forwarded.
+- **`poll_gcn.py`** — consumes GCN Notices via `gcn-kafka` (Kafka stream), classifies by Kafka topic name (GRB, GW, neutrino, X-ray, FRB, supernova, optical, other), extracts coordinates from structured JSON. Offsets managed by Kafka consumer group. **No pre-filtering** — all notices are forwarded.
 - **`poll_tns.py`** — polls IAU Transient Name Server for newly classified transients (optional, requires free bot API key)
 - **`poll_noaa.py`** — polls NOAA SWPC for solar flares (all classes) and planetary Kp index (geomagnetic storms). No API key needed.
 - **`send_fcm.py`** — sends per-type FCM topic messages with full event metadata in the data payload
 - **`state.py`** — persists last-seen watermarks in a private GitHub Gist
 - **`event_types.py`** — shared event type definitions and FCM topic names
-- **`requirements.txt`** — `requests`, `beautifulsoup4`, `firebase-admin`
+- **`requirements.txt`** — `requests`, `beautifulsoup4`, `firebase-admin`, `gcn-kafka`
 
 ### GitHub Actions Workflow ✅
 - **`.github/workflows/poll_transients.yml`** — runs every 5 min on `schedule`, manual trigger via `workflow_dispatch`
-- Secrets needed: `FCM_SERVICE_ACCOUNT`, `STATE_GIST_ID`, `GIST_TOKEN`, optionally `TNS_API_KEY` / `TNS_BOT_ID` / `TNS_BOT_NAME`
+- Secrets needed: `FCM_SERVICE_ACCOUNT`, `STATE_GIST_ID`, `GIST_TOKEN`, `GCN_CLIENT_ID` / `GCN_CLIENT_SECRET` (from gcn.nasa.gov), optionally `TNS_API_KEY` / `TNS_BOT_ID` / `TNS_BOT_NAME`
 
 ### GCN Event Types (all user-selectable)
 | Type key | FCM Topic | Description |

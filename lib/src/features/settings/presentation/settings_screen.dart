@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../alerts/domain/alert_type.dart';
 import '../application/settings_provider.dart';
 import '../domain/user_settings.dart';
 import '../../catalog_update/application/catalog_update_provider.dart';
@@ -224,6 +225,90 @@ class SettingsScreen extends ConsumerWidget {
 
           const Divider(),
 
+          // Transient Alerts
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Transient Alerts',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Choose which transient event types to receive as push notifications. '
+              'Requires Firebase setup (google-services.json).',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(height: 8),
+          // All-on / All-off buttons
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                TextButton(
+                  onPressed: () {
+                    ref.read(settingsProvider.notifier).enableAllAlertTypes();
+                  },
+                  child: const Text('Enable All'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () {
+                    ref.read(settingsProvider.notifier).disableAllAlertTypes();
+                  },
+                  child: const Text('Disable All'),
+                ),
+              ],
+            ),
+          ),
+          ...AlertType.values.map((type) {
+            final enabled = settings.enabledAlertTypes.contains(type);
+            return SwitchListTile(
+              title: Text(type.displayName),
+              value: enabled,
+              onChanged: (_) {
+                ref.read(settingsProvider.notifier).toggleAlertType(type);
+              },
+            );
+          }),
+          const SizedBox(height: 8),
+          ListTile(
+            title: const Text('Alert Magnitude Threshold'),
+            subtitle: Text(
+              settings.alertMagnitudeThreshold != null
+                  ? 'Show only alerts brighter than mag ${settings.alertMagnitudeThreshold!.toStringAsFixed(1)}'
+                  : 'No magnitude filter (show all)',
+            ),
+            trailing: SizedBox(
+              width: 200,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Slider(
+                      value: settings.alertMagnitudeThreshold ?? 20.0,
+                      min: 5.0,
+                      max: 20.0,
+                      divisions: 30,
+                      label: settings.alertMagnitudeThreshold != null
+                          ? settings.alertMagnitudeThreshold!.toStringAsFixed(1)
+                          : 'Off',
+                      onChanged: (v) {
+                        ref
+                            .read(settingsProvider.notifier)
+                            .setAlertMagnitudeThreshold(
+                                v >= 20.0 ? null : v);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const Divider(),
+
           // About
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -234,7 +319,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const ListTile(
             leading: Icon(Icons.info_outline),
-            title: Text('AstroApp'),
+            title: Text('StarGAZER'),
             subtitle: Text('v0.1.0 • Open source under MIT license'),
           ),
         ],

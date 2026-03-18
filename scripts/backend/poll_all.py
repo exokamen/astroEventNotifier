@@ -1,4 +1,4 @@
-"""Main entry point for the AstroApp transient-alert polling backend.
+"""Main entry point for the StarGAZER transient-alert polling backend.
 
 Called by a GitHub Actions scheduled workflow every 5 minutes.
 Runs two poll cycles per invocation (~2.5 min effective interval).
@@ -34,10 +34,9 @@ def run_cycle() -> None:
 
     total_new = 0
 
-    # --- GCN Circulars ---
+    # --- GCN Notices (via Kafka — offsets managed by consumer group) ---
     try:
-        gcn_alerts, new_gcn_id = poll_gcn(state["last_gcn_circular_id"])
-        state["last_gcn_circular_id"] = new_gcn_id
+        gcn_alerts = poll_gcn()
         total_new += len(gcn_alerts)
         for alert in gcn_alerts:
             send_alert(alert)
@@ -77,7 +76,7 @@ def run_cycle() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="AstroApp alert poller")
+    parser = argparse.ArgumentParser(description="StarGAZER alert poller")
     parser.add_argument(
         "--once",
         action="store_true",

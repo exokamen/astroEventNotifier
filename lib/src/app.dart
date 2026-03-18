@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'features/alerts/application/alerts_provider.dart';
 import 'features/background/application/background_refresh_provider.dart';
 import 'features/catalog_update/application/catalog_update_provider.dart';
 import 'features/notifications/application/notification_provider.dart';
 import 'routing/app_router.dart';
 
-class AstroApp extends ConsumerWidget {
-  const AstroApp({super.key});
+class StarGazerApp extends ConsumerWidget {
+  const StarGazerApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,8 +26,12 @@ class AstroApp extends ConsumerWidget {
     // Runs asynchronously — does not block the UI.
     ref.watch(catalogAutoUpdateProvider);
 
+    // Eagerly activate FCM topic subscription sync so topic
+    // subscriptions stay in sync with alert settings.
+    ref.watch(alertSubscriptionSyncProvider);
+
     return MaterialApp.router(
-      title: 'AstroApp',
+      title: 'StarGAZER',
       debugShowCheckedModeBanner: false,
       theme: _buildDarkTheme(),
       routerConfig: router,

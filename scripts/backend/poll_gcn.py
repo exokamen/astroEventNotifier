@@ -1,201 +1,201 @@
-"""Poll GCN Circulars for new transient alerts.
+"""Poll GCN Notices for real-time transient alerts via Kafka.
 
-Fetches the GCN Circulars index page, parses circular IDs and subjects,
-classifies each new circular by event type, and optionally extracts
-magnitude and coordinates from the body text.
+Uses the gcn-kafka client to consume machine-generated notices from
+GCN's Kafka stream.  Notices arrive seconds to minutes after an
+event — much faster than GCN Circulars, which are written later by
+humans.
 
-No events are filtered — every new circular is returned as an alert.
+Requires GCN credentials: register at https://gcn.nasa.gov/quickstart
+to obtain a client_id and client_secret, then set them as environment
+variables (GCN_CLIENT_ID, GCN_CLIENT_SECRET).
+
+Kafka consumer-group offsets are committed after each successful poll
+so the next run picks up where this one left off.
+
+No events are filtered — every notice is returned as an alert.
 Filtering by type and magnitude is left to the Flutter client.
 """
 
+import json
 import logging
-import re
+import os
 from typing import Optional
-
-import requests
-from bs4 import BeautifulSoup
 
 from event_types import GCN_EVENT_TYPES
 
 logger = logging.getLogger(__name__)
 
-GCN_BASE = "https://gcn.nasa.gov"
+# ---------- Topic → event-type classification ----------
 
-# Patterns for best-effort magnitude extraction from body text.
-_MAG_PATTERNS = [
-    re.compile(r"(?:mag|magnitude)\s*(?:=|~|≈|:)\s*(\d+\.?\d*)", re.I),
-    re.compile(r"(\d+\.?\d*)\s*(?:\+/?-\s*\d+\.?\d*)?\s*mag\b", re.I),
-    re.compile(
-        r"(?:R|V|I|B|r|g|i|z|G|clear)\s*(?:=|~)\s*(\d+\.?\d*)", re.I
-    ),
+_TOPIC_CLASSIFIERS: list[tuple[list[str], str]] = [
+    (["swift.bat", "fermi.gbm", "fermi.lat", "svom", "integral", "calet"],
+     "grb"),
+    (["lvc", "ligo", "virgo", "kagra"], "gw"),
+    (["icecube", "km3net"], "neutrino"),
+    (["einstein_probe", "maxi"], "xray"),
+    (["chime"], "frb"),
+    (["sn", "supernova"], "supernova"),
 ]
 
-# Patterns for RA/Dec extraction (decimal degrees).
-_RA_PATTERN = re.compile(
-    r"RA\s*(?:\(J2000\))?\s*(?:=|:)\s*(\d+\.?\d*)", re.I
-)
-_DEC_PATTERN = re.compile(
-    r"Dec\s*(?:\(J2000\))?\s*(?:=|:)\s*([+-]?\d+\.?\d*)", re.I
-)
+# Limits
+_MAX_ALERTS = 50
+_CONSUME_TIMEOUT = 5.0  # seconds per consume() batch
+_MAX_EMPTY_POLLS = 3    # stop after N consecutive empty batches
 
 
-def _classify(subject: str) -> str:
-    """Classify a GCN circular by its subject line. Returns the type key."""
-    for type_key, info in GCN_EVENT_TYPES.items():
-        for pattern in info["patterns"]:
-            if re.search(pattern, subject, re.I):
-                return type_key
+def _classify_topic(topic: str) -> str:
+    """Map a GCN Kafka topic name to our event_type key."""
+    lower = topic.lower()
+    for fragments, event_type in _TOPIC_CLASSIFIERS:
+        for frag in fragments:
+            if frag in lower:
+                return event_type
     return "other"
 
 
-def _extract_magnitude(body: str) -> Optional[str]:
-    """Best-effort magnitude extraction from circular body text."""
-    for pat in _MAG_PATTERNS:
-        m = pat.search(body)
-        if m:
-            try:
-                val = float(m.group(1))
-                if 0 < val < 35:  # plausible magnitude range
-                    return str(val)
-            except ValueError:
-                continue
-    return None
+def _extract_notice_id(data: dict) -> str:
+    """Extract a unique identifier from a notice payload."""
+    raw = data.get("id", "")
+    if isinstance(raw, list):
+        return str(raw[0]) if raw else ""
+    return str(raw) if raw else ""
 
 
-def _extract_coords(body: str) -> tuple[Optional[str], Optional[str]]:
-    """Best-effort RA/Dec extraction (decimal degrees)."""
-    ra_match = _RA_PATTERN.search(body)
-    dec_match = _DEC_PATTERN.search(body)
-    ra = ra_match.group(1) if ra_match else None
-    dec = dec_match.group(1) if dec_match else None
-    return ra, dec
+def _build_subject(topic: str, data: dict) -> str:
+    """Build a human-readable subject line from notice metadata."""
+    mission = topic.replace("gcn.notices.", "").replace(".", " / ").upper()
+    trigger = data.get("trigger_time", "")
+    if trigger:
+        trigger = trigger[:19].replace("T", " ")
+        return f"GCN: {mission} — {trigger}"
+    return f"GCN: {mission}"
 
 
-def _get_latest_circular_id() -> int:
-    """Fetch the GCN circulars index and return the highest circular ID."""
-    resp = requests.get(
-        f"{GCN_BASE}/circulars",
-        params={"limit": 5},
-        headers={"User-Agent": "AstroApp-Backend/1.0"},
-        timeout=30,
-    )
-    resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
-    max_id = 0
-    for link in soup.find_all("a", href=True):
-        m = re.search(r"/circulars/(\d+)$", link["href"])
-        if m:
-            cid = int(m.group(1))
-            if cid > max_id:
-                max_id = cid
-    if max_id == 0:
-        raise RuntimeError("Could not determine latest GCN circular ID")
-    return max_id
-
-
-def _fetch_circular_body(circular_id: int) -> Optional[str]:
-    """Fetch the body text of a single GCN circular."""
-    resp = requests.get(
-        f"{GCN_BASE}/circulars/{circular_id}",
-        headers={"User-Agent": "AstroApp-Backend/1.0"},
-        timeout=15,
-    )
-    if resp.status_code != 200:
+def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
+    """Parse a raw Kafka message into an alert dict."""
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        logger.warning("Could not parse notice from topic %s", topic)
         return None
 
-    # Try JSON response first.
-    try:
-        data = resp.json()
-        if isinstance(data, dict) and "body" in data:
-            return data["body"]
-    except (ValueError, KeyError):
-        pass
+    event_type = _classify_topic(topic)
+    fcm_topic = GCN_EVENT_TYPES[event_type]["fcm_topic"]
 
-    # Fallback: parse HTML — the body is typically in a <pre> or <code> block.
-    soup = BeautifulSoup(resp.text, "html.parser")
-    pre = soup.find("pre")
-    if pre:
-        return pre.get_text()
-    # Last resort: get the main content text.
-    main = soup.find("main") or soup.find("article")
-    if main:
-        return main.get_text()
-    return resp.text[:5000]
+    notice_id = _extract_notice_id(data)
+    subject = _build_subject(topic, data)
 
+    # Coordinates — try top-level first, then nested 'position' object.
+    ra = data.get("ra")
+    dec = data.get("dec")
+    if ra is None and isinstance(data.get("position"), dict):
+        pos = data["position"]
+        ra = pos.get("ra")
+        dec = pos.get("dec")
 
-def _parse_index_page(html: str) -> list[dict]:
-    """Parse the circulars index page to extract IDs and subjects."""
-    soup = BeautifulSoup(html, "html.parser")
-    circulars = []
-    for link in soup.find_all("a", href=True):
-        m = re.search(r"/circulars/(\d+)$", link["href"])
-        if m:
-            cid = int(m.group(1))
-            subject = link.get_text(strip=True)
-            circulars.append({"id": cid, "subject": subject})
-    return circulars
+    return {
+        "source": "gcn",
+        "event_type": event_type,
+        "fcm_topic": fcm_topic,
+        "notice_id": notice_id or topic,
+        "notice_topic": topic,
+        "subject": subject,
+        "url": f"https://gcn.nasa.gov/notices/{notice_id}"
+        if notice_id and not notice_id.startswith("gcn.")
+        else "",
+        "ra": str(ra) if ra is not None else "",
+        "dec": str(dec) if dec is not None else "",
+        "magnitude": "",
+    }
 
 
-def poll_gcn(last_circular_id: int) -> tuple[list[dict], int]:
-    """Poll GCN for new circulars since *last_circular_id*.
+def poll_gcn() -> list[dict]:
+    """Consume new GCN notices from Kafka.
 
-    Returns ``(alerts, new_last_id)`` where *alerts* is a list of dicts
-    containing event metadata and *new_last_id* is the updated watermark.
-    All circulars are returned — no type or magnitude filtering.
+    Returns a list of alert dicts ready for ``send_alert()``.
+    Kafka consumer-group offsets are committed so that the next run
+    picks up where this one left off.
+
+    Environment variables:
+        GCN_CLIENT_ID      — GCN API client ID (from gcn.nasa.gov)
+        GCN_CLIENT_SECRET  — GCN API client secret
+        GCN_GROUP_ID       — Kafka consumer group (default: stargazer-poller)
     """
-    if last_circular_id == 0:
-        # First run: seed state with the current latest ID.
-        latest = _get_latest_circular_id()
-        logger.info("First run — seeding last_gcn_circular_id = %d", latest)
-        return [], latest
-
-    # Fetch recent circulars from the index page.
-    resp = requests.get(
-        f"{GCN_BASE}/circulars",
-        params={"limit": 100},
-        headers={"User-Agent": "AstroApp-Backend/1.0"},
-        timeout=30,
-    )
-    resp.raise_for_status()
-    all_circulars = _parse_index_page(resp.text)
-
-    # Keep only new ones.
-    new_circulars = [c for c in all_circulars if c["id"] > last_circular_id]
-    new_circulars.sort(key=lambda c: c["id"])
-
-    if not new_circulars:
-        return [], last_circular_id
-
-    # Cap to avoid hammering GCN on first real run after a long gap.
-    new_circulars = new_circulars[:20]
-
-    alerts: list[dict] = []
-    new_last_id = last_circular_id
-
-    for circ in new_circulars:
-        event_type = _classify(circ["subject"])
-        topic = GCN_EVENT_TYPES[event_type]["fcm_topic"]
-
-        # Fetch body for magnitude / coordinate extraction.
-        body = _fetch_circular_body(circ["id"]) or ""
-        magnitude = _extract_magnitude(body)
-        ra, dec = _extract_coords(body)
-
-        alert = {
-            "source": "gcn",
-            "event_type": event_type,
-            "fcm_topic": topic,
-            "circular_id": str(circ["id"]),
-            "subject": circ["subject"],
-            "url": f"{GCN_BASE}/circulars/{circ['id']}",
-            "magnitude": magnitude or "",
-            "ra": ra or "",
-            "dec": dec or "",
-        }
-        alerts.append(alert)
-        new_last_id = max(new_last_id, circ["id"])
-        logger.info(
-            "GCN #%d [%s]: %s", circ["id"], event_type, circ["subject"]
+    client_id = os.environ.get("GCN_CLIENT_ID", "")
+    client_secret = os.environ.get("GCN_CLIENT_SECRET", "")
+    if not client_id or not client_secret:
+        logger.warning(
+            "GCN_CLIENT_ID / GCN_CLIENT_SECRET not set — skipping GCN notices"
         )
+        return []
 
-    return alerts, new_last_id
+    try:
+        from gcn_kafka import Consumer
+    except ImportError:
+        logger.error("gcn-kafka not installed — pip install gcn-kafka")
+        return []
+
+    group_id = os.environ.get("GCN_GROUP_ID", "stargazer-poller")
+    consumer = Consumer(
+        client_id=client_id,
+        client_secret=client_secret,
+        config={
+            "group.id": group_id,
+            "auto.offset.reset": "latest",
+            "enable.auto.commit": "false",
+        },
+    )
+
+    try:
+        # Discover all notice topics dynamically so new missions are
+        # picked up automatically without code changes.
+        meta = consumer.list_topics(timeout=10)
+        notice_topics = sorted(
+            t for t in meta.topics if t.startswith("gcn.notices.")
+        )
+        if not notice_topics:
+            logger.warning("No gcn.notices.* topics found on GCN Kafka")
+            return []
+
+        logger.info(
+            "Subscribing to %d GCN notice topic(s)", len(notice_topics)
+        )
+        consumer.subscribe(notice_topics)
+
+        alerts: list[dict] = []
+        empty_polls = 0
+
+        while empty_polls < _MAX_EMPTY_POLLS and len(alerts) < _MAX_ALERTS:
+            msgs = consumer.consume(
+                num_messages=50, timeout=_CONSUME_TIMEOUT
+            )
+            if not msgs:
+                empty_polls += 1
+                continue
+            empty_polls = 0
+            for msg in msgs:
+                if msg.error():
+                    logger.warning("Kafka error: %s", msg.error())
+                    continue
+                alert = _parse_notice(msg.topic(), msg.value())
+                if alert:
+                    alerts.append(alert)
+                    logger.info(
+                        "GCN [%s] %s",
+                        alert["event_type"],
+                        alert["subject"],
+                    )
+
+        if alerts:
+            consumer.commit()
+            logger.info("Consumed %d new GCN notice(s)", len(alerts))
+        else:
+            logger.info("No new GCN notices")
+
+        return alerts[:_MAX_ALERTS]
+
+    except Exception:
+        logger.exception("GCN Kafka consumption failed")
+        return []
+    finally:
+        consumer.close()
