@@ -7,27 +7,49 @@ import '../features/alerts/presentation/alerts_screen.dart';
 import '../features/events/presentation/events_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 
+final _shellNavigatorKeys = [
+  GlobalKey<NavigatorState>(debugLabel: 'events'),
+  GlobalKey<NavigatorState>(debugLabel: 'alerts'),
+  GlobalKey<NavigatorState>(debugLabel: 'settings'),
+];
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     routes: [
-      ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
-        routes: [
-          GoRoute(
-            path: '/',
-            name: 'events',
-            builder: (context, state) => const EventsScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            navigatorKey: _shellNavigatorKeys[0],
+            routes: [
+              GoRoute(
+                path: '/',
+                name: 'events',
+                builder: (context, state) => const EventsScreen(),
+              ),
+            ],
           ),
-          GoRoute(
-            path: '/alerts',
-            name: 'alerts',
-            builder: (context, state) => const AlertsScreen(),
+          StatefulShellBranch(
+            navigatorKey: _shellNavigatorKeys[1],
+            routes: [
+              GoRoute(
+                path: '/alerts',
+                name: 'alerts',
+                builder: (context, state) => const AlertsScreen(),
+              ),
+            ],
           ),
-          GoRoute(
-            path: '/settings',
-            name: 'settings',
-            builder: (context, state) => const SettingsScreen(),
+          StatefulShellBranch(
+            navigatorKey: _shellNavigatorKeys[2],
+            routes: [
+              GoRoute(
+                path: '/settings',
+                name: 'settings',
+                builder: (context, state) => const SettingsScreen(),
+              ),
+            ],
           ),
         ],
       ),
@@ -37,34 +59,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
 /// Shell widget providing bottom navigation across top-level routes.
 class AppShell extends ConsumerWidget {
-  final Widget child;
+  final StatefulNavigationShell navigationShell;
 
-  const AppShell({super.key, required this.child});
-
-  int _currentIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/alerts')) return 1;
-    if (location.startsWith('/settings')) return 2;
-    return 0;
-  }
+  const AppShell({super.key, required this.navigationShell});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(unreadAlertCountProvider);
 
     return Scaffold(
-      body: child,
+      body: navigationShell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex(context),
+        selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
-          switch (index) {
-            case 0:
-              context.goNamed('events');
-            case 1:
-              context.goNamed('alerts');
-            case 2:
-              context.goNamed('settings');
-          }
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
         },
         destinations: [
           const NavigationDestination(

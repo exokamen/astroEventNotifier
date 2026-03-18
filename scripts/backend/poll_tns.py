@@ -80,7 +80,7 @@ def poll_tns(last_report_id: int) -> tuple[list[dict], int]:
         obj_name = obj.get("objname", "")
 
         # Fetch detailed object info for magnitude / coordinates.
-        mag, ra, dec, obj_type = _fetch_object_detail(api_key, obj_name)
+        mag, ra, dec, obj_type, disc_date = _fetch_object_detail(api_key, obj_name)
 
         alert = {
             "source": "tns",
@@ -89,6 +89,7 @@ def poll_tns(last_report_id: int) -> tuple[list[dict], int]:
             "tns_id": str(obj_id),
             "name": obj_name,
             "object_type": obj_type or "",
+            "event_time": disc_date or "",
             "url": f"https://www.wis-tns.org/object/{obj_name}",
             "magnitude": str(mag) if mag else "",
             "ra": ra or "",
@@ -98,13 +99,18 @@ def poll_tns(last_report_id: int) -> tuple[list[dict], int]:
         new_last_id = max(new_last_id, obj_id)
         logger.info("TNS %s (id=%d): %s", obj_name, obj_id, obj_type or "?")
 
+    # First run (no previous ID): only send the most recent alert.
+    first_run = last_report_id == 0
+    if first_run and len(alerts) > 1:
+        alerts = alerts[-1:]
+
     return alerts, new_last_id
 
 
 def _fetch_object_detail(
     api_key: str, obj_name: str
-) -> tuple[Optional[float], Optional[str], Optional[str], Optional[str]]:
-    """Fetch detailed TNS object info. Returns (mag, ra, dec, type)."""
+) -> tuple[Optional[float], Optional[str], Optional[str], Optional[str], Optional[str]]:
+    """Fetch detailed TNS object info. Returns (mag, ra, dec, type, disc_date)."""
     try:
         resp = requests.post(
             f"{TNS_API_URL}/object",
@@ -118,13 +124,14 @@ def _fetch_object_detail(
         resp.raise_for_status()
         info = resp.json().get("data", {}).get("reply", {})
     except (requests.RequestException, ValueError):
-        return None, None, None, None
+        return None, None, None, None, None
 
     mag = info.get("discoverymagflux")
     ra = info.get("radeg")
     dec = info.get("decdeg")
     obj_type = info.get("object_type", {})
     type_name = obj_type.get("name") if isinstance(obj_type, dict) else None
+    disc_date = info.get("discoverydate")
 
     try:
         mag = float(mag) if mag else None
@@ -136,4 +143,5 @@ def _fetch_object_detail(
         str(ra) if ra else None,
         str(dec) if dec else None,
         type_name,
+        str(disc_date) if disc_date else None,
     )

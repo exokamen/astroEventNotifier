@@ -41,7 +41,16 @@ class AlertsNotifier extends Notifier<List<TransientAlert>> {
   @override
   List<TransientAlert> build() {
     final repo = ref.watch(alertRepositoryProvider);
-    final settings = ref.watch(settingsProvider);
+    final settings = ref.read(settingsProvider);
+
+    // Re-filter when the magnitude threshold changes, without
+    // re-initialising FCM stream subscriptions.
+    ref.listen(settingsProvider, (prev, next) {
+      if (prev?.alertMagnitudeThreshold != next.alertMagnitudeThreshold) {
+        final all = ref.read(alertRepositoryProvider).loadAll();
+        state = _applyMagnitudeFilter(all, next.alertMagnitudeThreshold);
+      }
+    });
 
     // Listen for foreground FCM messages and add them.
     final fcm = ref.watch(fcmServiceProvider);

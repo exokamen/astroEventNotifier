@@ -93,6 +93,9 @@ def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
         ra = pos.get("ra")
         dec = pos.get("dec")
 
+    # Event time — try trigger_time first, then event_tstart.
+    event_time = data.get("trigger_time", "") or data.get("event_tstart", "")
+
     return {
         "source": "gcn",
         "event_type": event_type,
@@ -100,6 +103,7 @@ def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
         "notice_id": notice_id or topic,
         "notice_topic": topic,
         "subject": subject,
+        "event_time": str(event_time) if event_time else "",
         "url": f"https://gcn.nasa.gov/notices/{notice_id}"
         if notice_id and not notice_id.startswith("gcn.")
         else "",

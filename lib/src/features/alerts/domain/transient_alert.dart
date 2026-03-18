@@ -32,6 +32,9 @@ class TransientAlert {
   /// When the alert was received by the app.
   final DateTime receivedAt;
 
+  /// When the actual event occurred (from the source). Null if unavailable.
+  final DateTime? eventTime;
+
   /// Whether the user has read/viewed this alert.
   final bool read;
 
@@ -46,6 +49,7 @@ class TransientAlert {
     this.raDeg,
     this.decDeg,
     required this.receivedAt,
+    this.eventTime,
     this.read = false,
   });
 
@@ -61,6 +65,7 @@ class TransientAlert {
       raDeg: raDeg,
       decDeg: decDeg,
       receivedAt: receivedAt,
+      eventTime: eventTime,
       read: read ?? this.read,
     );
   }
@@ -126,6 +131,7 @@ class TransientAlert {
       raDeg: _parseDouble(ra),
       decDeg: _parseDouble(dec),
       receivedAt: DateTime.now().toUtc(),
+      eventTime: _parseDateTime(data['event_time']),
     );
   }
 
@@ -140,6 +146,7 @@ class TransientAlert {
         if (raDeg != null) 'raDeg': raDeg,
         if (decDeg != null) 'decDeg': decDeg,
         'receivedAt': receivedAt.toIso8601String(),
+        if (eventTime != null) 'eventTime': eventTime!.toIso8601String(),
         'read': read,
       };
 
@@ -158,6 +165,9 @@ class TransientAlert {
       raDeg: (json['raDeg'] as num?)?.toDouble(),
       decDeg: (json['decDeg'] as num?)?.toDouble(),
       receivedAt: DateTime.parse(json['receivedAt'] as String),
+      eventTime: json['eventTime'] != null
+          ? DateTime.tryParse(json['eventTime'] as String)
+          : null,
       read: (json['read'] as bool?) ?? false,
     );
   }
@@ -166,6 +176,12 @@ class TransientAlert {
     if (value == null) return null;
     if (value is num) return value.toDouble();
     if (value is String && value.isNotEmpty) return double.tryParse(value);
+    return null;
+  }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+    if (value is String && value.isNotEmpty) return DateTime.tryParse(value);
     return null;
   }
 }

@@ -90,30 +90,31 @@ class SettingsNotifier extends Notifier<UserSettings> {
   }
 
   /// Toggle a single transient alert type on or off.
-  Future<void> toggleAlertType(AlertType type) async {
+  void toggleAlertType(AlertType type) {
     final repo = ref.read(settingsRepositoryProvider);
     final current = Set<AlertType>.from(state.enabledAlertTypes);
-    if (current.contains(type)) {
+    final wasEnabled = current.contains(type);
+    if (wasEnabled) {
       current.remove(type);
     } else {
       current.add(type);
     }
     state = state.copyWith(enabledAlertTypes: current);
-    await repo.save(state);
+    repo.save(state);
   }
 
   /// Enable all transient alert types.
-  Future<void> enableAllAlertTypes() async {
+  void enableAllAlertTypes() {
     final repo = ref.read(settingsRepositoryProvider);
     state = state.copyWith(enabledAlertTypes: Set.of(AlertType.values));
-    await repo.save(state);
+    repo.save(state);
   }
 
   /// Disable all transient alert types.
-  Future<void> disableAllAlertTypes() async {
+  void disableAllAlertTypes() {
     final repo = ref.read(settingsRepositoryProvider);
     state = state.copyWith(enabledAlertTypes: const {});
-    await repo.save(state);
+    repo.save(state);
   }
 
   /// Update the client-side magnitude threshold for transient alerts.

@@ -66,6 +66,7 @@ def _poll_flares(last_ids: list[str]) -> tuple[list[dict], list[str]]:
     alerts: list[dict] = []
     seen_ids = set(last_ids)
     new_ids: list[str] = []
+    first_run = len(last_ids) == 0
 
     for flare in flares:
         flare_id = _flare_id(flare)
@@ -87,6 +88,7 @@ def _poll_flares(last_ids: list[str]) -> tuple[list[dict], list[str]]:
             "flare_class": flare_class,
             "begin_time": begin,
             "max_time": max_time,
+            "event_time": begin,
             "magnitude": "",
             "ra": "",
             "dec": "",
@@ -94,6 +96,10 @@ def _poll_flares(last_ids: list[str]) -> tuple[list[dict], list[str]]:
         }
         alerts.append(alert)
         logger.info("NOAA flare %s class=%s", flare_id, flare_class)
+
+    # First run: only send the most recent alert; save all IDs as seen.
+    if first_run and len(alerts) > 1:
+        alerts = alerts[-1:]
 
     # Keep the most recent 50 IDs to bound state size.
     return alerts, new_ids[-50:]
@@ -148,6 +154,7 @@ def _poll_kp(last_timestamp: str) -> tuple[list[dict], str]:
             "event_type": "geomagnetic",
             "fcm_topic": topic,
             "timestamp": ts,
+            "event_time": ts,
             "kp_index": str(kp),
             "magnitude": "",
             "ra": "",
@@ -156,6 +163,11 @@ def _poll_kp(last_timestamp: str) -> tuple[list[dict], str]:
         }
         alerts.append(alert)
         new_ts = max(new_ts, ts)
+
+    # First run (no previous timestamp): only send the most recent reading.
+    first_run = not last_timestamp
+    if first_run and len(alerts) > 1:
+        alerts = alerts[-1:]
 
     if alerts:
         logger.info("NOAA Kp: %d new readings (latest Kp=%s)",

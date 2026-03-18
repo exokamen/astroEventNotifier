@@ -87,6 +87,10 @@ def _title(alert: dict) -> str:
 
 def _body(alert: dict) -> str:
     parts: list[str] = []
+    event_time = alert.get("event_time", "")
+    if event_time:
+        # Trim to readable precision (drop sub-seconds / timezone suffix).
+        parts.append(event_time[:19].replace("T", " "))
     mag = alert.get("magnitude")
     if mag:
         parts.append(f"Mag {mag}")

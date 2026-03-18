@@ -26,9 +26,9 @@ class StarGazerApp extends ConsumerWidget {
     // Runs asynchronously — does not block the UI.
     ref.watch(catalogAutoUpdateProvider);
 
-    // Eagerly activate FCM topic subscription sync so topic
-    // subscriptions stay in sync with alert settings.
-    ref.watch(alertSubscriptionSyncProvider);
+    // Activate FCM topic subscription sync (listen-only — does not
+    // trigger a rebuild of the root widget when settings change).
+    ref.listen(alertSubscriptionSyncProvider, (_, _) {});
 
     return MaterialApp.router(
       title: 'StarGAZER',

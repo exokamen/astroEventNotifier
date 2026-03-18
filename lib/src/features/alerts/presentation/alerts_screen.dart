@@ -129,6 +129,9 @@ class _AlertCard extends ConsumerWidget {
     final useUtc = settings.useUtc;
     final displayDt =
         useUtc ? alert.receivedAt : alert.receivedAt.toLocal();
+    final eventDt = alert.eventTime != null
+        ? (useUtc ? alert.eventTime! : alert.eventTime!.toLocal())
+        : null;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -173,6 +176,20 @@ class _AlertCard extends ConsumerWidget {
                       children: [
                         _TypeChip(type: alert.alertType),
                         const Spacer(),
+                        if (eventDt != null) ...[
+                          Icon(Icons.access_time,
+                              size: 12,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withAlpha(153)),
+                          const SizedBox(width: 3),
+                          Text(
+                            _formatTimestamp(eventDt),
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         Text(
                           _formatTime(displayDt),
                           style: Theme.of(context).textTheme.labelSmall,
@@ -245,6 +262,12 @@ class _AlertCard extends ConsumerWidget {
     if (diff.inHours < 24) return '${diff.inHours}h ago';
     if (diff.inDays < 7) return '${diff.inDays}d ago';
     return '${dt.month}/${dt.day}';
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    return '${dt.month}/${dt.day} $h:$m';
   }
 }
 

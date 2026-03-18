@@ -71,28 +71,32 @@ class FcmService {
   /// Whether FCM is ready to send/receive.
   bool get isAvailable => _initialized && _messaging != null;
 
-  /// Subscribe to an FCM topic.
-  Future<void> subscribe(AlertType type) async {
+  /// Subscribe to an FCM topic (fire-and-forget).
+  void subscribe(AlertType type) {
     if (!isAvailable) return;
-    await _messaging!.subscribeToTopic(type.fcmTopic);
-    debugPrint('FCM subscribed to ${type.fcmTopic}');
+    _messaging!.subscribeToTopic(type.fcmTopic).then(
+      (_) => debugPrint('FCM subscribed to ${type.fcmTopic}'),
+      onError: (e) => debugPrint('FCM subscribe error: $e'),
+    );
   }
 
-  /// Unsubscribe from an FCM topic.
-  Future<void> unsubscribe(AlertType type) async {
+  /// Unsubscribe from an FCM topic (fire-and-forget).
+  void unsubscribe(AlertType type) {
     if (!isAvailable) return;
-    await _messaging!.unsubscribeFromTopic(type.fcmTopic);
-    debugPrint('FCM unsubscribed from ${type.fcmTopic}');
+    _messaging!.unsubscribeFromTopic(type.fcmTopic).then(
+      (_) => debugPrint('FCM unsubscribed from ${type.fcmTopic}'),
+      onError: (e) => debugPrint('FCM unsubscribe error: $e'),
+    );
   }
 
   /// Sync topic subscriptions with the given set of enabled alert types.
-  Future<void> syncSubscriptions(Set<AlertType> enabled) async {
+  void syncSubscriptions(Set<AlertType> enabled) {
     if (!isAvailable) return;
     for (final type in AlertType.values) {
       if (enabled.contains(type)) {
-        await subscribe(type);
+        subscribe(type);
       } else {
-        await unsubscribe(type);
+        unsubscribe(type);
       }
     }
   }

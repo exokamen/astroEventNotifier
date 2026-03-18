@@ -77,6 +77,7 @@ void main() {
         'notice_id': 'swift_bat_12345',
         'notice_topic': 'gcn.notices.swift.bat',
         'subject': 'GCN: SWIFT / BAT — 2026-03-17 12:00:00',
+        'event_time': '2026-03-17T12:00:00Z',
         'url': 'https://gcn.nasa.gov/notices/swift_bat_12345',
         'ra': '180.5',
         'dec': '-23.7',
@@ -93,6 +94,7 @@ void main() {
       expect(alert.raDeg, 180.5);
       expect(alert.decDeg, -23.7);
       expect(alert.magnitude, isNull); // empty string → null
+      expect(alert.eventTime, DateTime.utc(2026, 3, 17, 12, 0, 0));
       expect(alert.read, false);
     });
 
@@ -214,6 +216,7 @@ void main() {
         raDeg: 45.0,
         decDeg: 12.0,
         receivedAt: DateTime.utc(2026, 3, 17, 10, 0, 0),
+        eventTime: DateTime.utc(2026, 3, 17, 9, 45, 0),
         read: true,
       );
 
@@ -230,6 +233,7 @@ void main() {
       expect(restored.raDeg, original.raDeg);
       expect(restored.decDeg, original.decDeg);
       expect(restored.receivedAt, original.receivedAt);
+      expect(restored.eventTime, original.eventTime);
       expect(restored.read, original.read);
     });
 
@@ -248,6 +252,7 @@ void main() {
       expect(alert.magnitude, isNull);
       expect(alert.raDeg, isNull);
       expect(alert.decDeg, isNull);
+      expect(alert.eventTime, isNull);
       expect(alert.read, false);
     });
 
