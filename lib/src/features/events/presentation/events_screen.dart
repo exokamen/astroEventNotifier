@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../catalog_update/application/catalog_update_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
@@ -288,6 +290,9 @@ class _EventCard extends StatelessWidget {
           textAlign: TextAlign.end,
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        onTap: () {
+          context.push('/event-detail', extra: event);
+        },
       ),
     );
   }

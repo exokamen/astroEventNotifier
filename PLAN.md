@@ -87,7 +87,7 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 | Phase 3 — Notifications & Background | ✅ Complete |
 | Phase 4 — Semi-Dynamic Catalog | ✅ Complete (comets ✅, asteroids ✅, exoplanets ✅, variable stars ✅) |
 | Phase 5 — Online Catalog Updates | ✅ Complete |
-| Phase 6 — Real-Time Transients | 🔧 In progress (backend complete, FCM app integration complete, testing & NOAA step 24 next) |
+| Phase 6 — Real-Time Transients | ✅ Complete |
 | Phase 7 — Polish & Advanced | ⬜ Not started |
 
 ---

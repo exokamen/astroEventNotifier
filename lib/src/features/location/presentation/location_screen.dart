@@ -31,6 +31,14 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   Widget build(BuildContext context) {
     final locationState = ref.watch(locationProvider);
 
+    // If GPS fetch succeeds, update manual fields.
+    locationState.whenOrNull(data: (loc) {
+      _latController.text = loc.latitude.toStringAsFixed(6);
+      _lonController.text = loc.longitude.toStringAsFixed(6);
+      _altController.text = loc.altitude.toStringAsFixed(0);
+      if (loc.name != null) _nameController.text = loc.name!;
+        });
+
     return Scaffold(
       appBar: AppBar(title: const Text('Observation Location')),
       body: Padding(

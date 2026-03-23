@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../features/alerts/application/alerts_provider.dart';
 import '../features/alerts/presentation/alerts_screen.dart';
+import '../features/events/domain/astro_event.dart';
+import '../features/events/presentation/event_detail_screen.dart';
 import '../features/events/presentation/events_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 
@@ -17,6 +19,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     routes: [
+      // Event detail — top-level route so it works with push from any tab.
+      GoRoute(
+        path: '/event-detail',
+        name: 'event-detail',
+        builder: (context, state) {
+          final event = state.extra! as AstroEvent;
+          return EventDetailScreen(event: event);
+        },
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),

@@ -69,6 +69,8 @@ class MeteorShowerEventsNotifier
           category: EventCategory.meteorShowers,
           dateTimeUtc: peak,
           endDateTimeUtc: end,
+          raDeg: shower.radiantRA,
+          decDeg: shower.radiantDec,
         ));
       }
     }
