@@ -117,6 +117,7 @@ class AsteroidEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               magnitude: mag,
               raDeg: eq.longitude,
               decDeg: eq.latitude,
+              targetName: asteroid.name,
             ));
           }
 
@@ -146,6 +147,7 @@ class AsteroidEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               magnitude: mag,
               raDeg: eq.longitude,
               decDeg: eq.latitude,
+              targetName: asteroid.name,
             ));
           }
         }
@@ -216,6 +218,7 @@ class AsteroidEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               magnitude: bestPos.magnitude,
               raDeg: bestPos.raDeg,
               decDeg: bestPos.decDeg,
+              targetName: asteroid.name,
             ));
           }
         }

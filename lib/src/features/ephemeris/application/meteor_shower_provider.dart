@@ -71,6 +71,7 @@ class MeteorShowerEventsNotifier
           endDateTimeUtc: end,
           raDeg: shower.radiantRA,
           decDeg: shower.radiantDec,
+          targetName: shower.name,
         ));
       }
     }

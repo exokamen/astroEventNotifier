@@ -9,6 +9,8 @@ import '../domain/constellation_lines.dart';
 class FinderChartPainter extends CustomPainter {
   final double centreRa;
   final double centreDec;
+  final double targetRa;
+  final double targetDec;
   final double fovDeg;
   final List<BrightStar> stars;
   final List<ConstellationLines> constellations;
@@ -20,6 +22,8 @@ class FinderChartPainter extends CustomPainter {
   FinderChartPainter({
     required this.centreRa,
     required this.centreDec,
+    required this.targetRa,
+    required this.targetDec,
     required this.fovDeg,
     required this.stars,
     required this.constellations,
@@ -211,7 +215,7 @@ class FinderChartPainter extends CustomPainter {
   }
 
   void _drawTarget(Canvas canvas, double cx, double cy, double radius) {
-    final p = _project(centreRa, centreDec);
+    final p = _project(targetRa, targetDec);
     if (p == null) return;
 
     final px = cx + p.dx * radius;
@@ -261,7 +265,8 @@ class FinderChartPainter extends CustomPainter {
       canvas.drawCircle(Offset(px, py), 6, circlePaint);
 
       if (targetLabel != null) {
-        _paintLabel(canvas, px + 12, py - 12, targetLabel!);
+        // Place label above-right, clear of the crosshair arms (arm=10) and circle (r=6).
+        _paintLabel(canvas, px + 18, py - 20, targetLabel!);
       }
     }
   }
@@ -534,6 +539,8 @@ class FinderChartPainter extends CustomPainter {
   bool shouldRepaint(covariant FinderChartPainter old) {
     return old.centreRa != centreRa ||
         old.centreDec != centreDec ||
+        old.targetRa != targetRa ||
+        old.targetDec != targetDec ||
         old.fovDeg != fovDeg ||
         old.stars != stars ||
         old.constellations != constellations ||

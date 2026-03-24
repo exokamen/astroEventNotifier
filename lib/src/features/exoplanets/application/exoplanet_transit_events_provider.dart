@@ -199,6 +199,7 @@ class ExoplanetTransitEventsNotifier
             magnitude: planet.vMag,
             raDeg: planet.raDeg,
             decDeg: planet.decDeg,
+            targetName: planet.hostStar,
           ));
         }
       }

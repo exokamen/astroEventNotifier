@@ -80,6 +80,7 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               magnitude: mag,
               raDeg: eq.longitude,
               decDeg: eq.latitude,
+              targetName: name,
             ));
           }
 
@@ -99,6 +100,7 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               magnitude: mag,
               raDeg: eq.longitude,
               decDeg: eq.latitude,
+              targetName: name,
             ));
           }
 
@@ -118,6 +120,7 @@ class PlanetEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               azimuthDeg: pos.azimuthDeg,
               raDeg: eq.longitude,
               decDeg: eq.latitude,
+              targetName: name,
             ));
           }
         }

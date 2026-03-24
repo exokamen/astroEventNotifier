@@ -132,6 +132,7 @@ class CometEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
               magnitude: bestPos.magnitude,
               raDeg: bestPos.raDeg,
               decDeg: bestPos.decDeg,
+              targetName: comet.designation,
             ));
           }
         }

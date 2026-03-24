@@ -36,6 +36,10 @@ class AstroEvent {
   /// Optional: declination in degrees at event time.
   final double? decDeg;
 
+  /// Optional: short object name shown on the finder chart (e.g. "HD 209458",
+  /// "Jupiter", "Mira"). Falls back to [title] when null.
+  final String? targetName;
+
   const AstroEvent({
     required this.id,
     required this.title,
@@ -48,6 +52,7 @@ class AstroEvent {
     this.magnitude,
     this.raDeg,
     this.decDeg,
+    this.targetName,
   });
 
   /// Whether this event is in the future.
@@ -73,6 +78,7 @@ class AstroEvent {
         if (magnitude != null) 'magnitude': magnitude,
         if (raDeg != null) 'raDeg': raDeg,
         if (decDeg != null) 'decDeg': decDeg,
+        if (targetName != null) 'targetName': targetName,
       };
 
   factory AstroEvent.fromJson(Map<String, dynamic> json) {
@@ -93,6 +99,7 @@ class AstroEvent {
       magnitude: (json['magnitude'] as num?)?.toDouble(),
       raDeg: (json['raDeg'] as num?)?.toDouble(),
       decDeg: (json['decDeg'] as num?)?.toDouble(),
+      targetName: json['targetName'] as String?,
     );
   }
 }

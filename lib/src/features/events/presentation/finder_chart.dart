@@ -43,7 +43,9 @@ class FinderChart extends ConsumerStatefulWidget {
 }
 
 class _FinderChartState extends ConsumerState<FinderChart> {
-  double _fov = 40.0; // initial field of view in degrees
+  static const double _defaultFov = 40.0;
+
+  double _fov = _defaultFov; // initial field of view in degrees
   double _panRa = 0; // pan offset in RA degrees
   double _panDec = 0; // pan offset in Dec degrees
   double _lastScale = 1.0;
@@ -51,8 +53,20 @@ class _FinderChartState extends ConsumerState<FinderChart> {
   static const double _minFov = 5.0;
   static const double _maxFov = 120.0;
 
-  double get _centreRa => (widget.event.raDeg ?? 0) + _panRa;
-  double get _centreDec => (widget.event.decDeg ?? 0) + _panDec;
+  double get _targetRa => widget.event.raDeg ?? 0;
+  double get _targetDec => widget.event.decDeg ?? 0;
+  double get _centreRa => _targetRa + _panRa;
+  double get _centreDec => (_targetDec + _panDec).clamp(-90.0, 90.0);
+
+  bool get _isPanned => _panRa != 0 || _panDec != 0 || _fov != _defaultFov;
+
+  void _recenter() {
+    setState(() {
+      _panRa = 0;
+      _panDec = 0;
+      _fov = _defaultFov;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,29 +119,51 @@ class _FinderChartState extends ConsumerState<FinderChart> {
             final sensitivity = _fov / 300.0;
             _panRa += details.focalPointDelta.dx * sensitivity;
             _panDec -= details.focalPointDelta.dy * sensitivity;
-            _panDec = _panDec.clamp(-90.0, 90.0);
           }
         });
       },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 300,
-          child: CustomPaint(
-            size: const Size(double.infinity, 300),
-            painter: FinderChartPainter(
-              centreRa: _centreRa,
-              centreDec: _centreDec,
-              fovDeg: _fov,
-              stars: stars,
-              constellations: constellations ?? [],
-              uncertainPosition: isUncertain,
-              isRadiant: isMeteorShower,
-              horizonDecDeg: horizonDec,
-              targetLabel: event.title,
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 300,
+              child: CustomPaint(
+                size: const Size(double.infinity, 300),
+                painter: FinderChartPainter(
+                  centreRa: _centreRa,
+                  centreDec: _centreDec,
+                  targetRa: _targetRa,
+                  targetDec: _targetDec,
+                  fovDeg: _fov,
+                  stars: stars,
+                  constellations: constellations ?? [],
+                  uncertainPosition: isUncertain,
+                  isRadiant: isMeteorShower,
+                  horizonDecDeg: horizonDec,
+                  targetLabel: event.targetName ?? event.title,
+                ),
+              ),
             ),
           ),
-        ),
+          if (_isPanned)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: GestureDetector(
+                onTap: _recenter,
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: const Icon(Icons.my_location, color: Colors.white70, size: 20),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

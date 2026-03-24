@@ -153,6 +153,7 @@ class VariableStarEventsNotifier
             magnitude: star.maxMag,
             raDeg: star.raDeg,
             decDeg: star.decDeg,
+            targetName: star.common ?? star.name,
           ));
         }
       }
