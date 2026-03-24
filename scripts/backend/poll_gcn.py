@@ -151,6 +151,7 @@ def poll_gcn() -> list[dict]:
             "group.id": group_id,
             "auto.offset.reset": "latest",
             "enable.auto.commit": "false",
+            "broker.address.family": "v4",
         },
     )
 
