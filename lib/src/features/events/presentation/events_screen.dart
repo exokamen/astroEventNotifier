@@ -7,6 +7,7 @@ import '../../catalog_update/application/catalog_update_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../application/events_provider.dart';
+import '../application/favorite_events_provider.dart';
 import '../application/selected_date_provider.dart';
 import '../domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
@@ -269,26 +270,52 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _EventCard extends StatelessWidget {
+class _EventCard extends ConsumerWidget {
   final AstroEvent event;
   final bool useUtc;
 
   const _EventCard({required this.event, required this.useUtc});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final details = _buildDetails(event);
     final displayDt = useUtc ? event.dateTimeUtc : event.dateTimeUtc.toLocal();
+    final isFavorite = ref.watch(favoriteEventIdsProvider).contains(event.id);
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         leading: _categoryIcon(event.category),
         title: Text(event.title),
         subtitle: Text(details),
-        trailing: Text(
-          _formatDateTime(displayDt),
-          textAlign: TextAlign.end,
-          style: Theme.of(context).textTheme.bodySmall,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 36,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  isFavorite ? Icons.favorite : Icons.favorite_border,
+                  size: 20,
+                  color: isFavorite ? Colors.red : null,
+                ),
+                onPressed: () {
+                  ref
+                      .read(favoriteEventIdsProvider.notifier)
+                      .toggleFavorite(event.id);
+                },
+              ),
+            ),
+            SizedBox(
+              width: 120,
+              child: Text(
+                _formatDateTime(displayDt),
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
         ),
         onTap: () {
           context.push('/event-detail', extra: event);

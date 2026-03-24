@@ -38,6 +38,9 @@ class TransientAlert {
   /// Whether the user has read/viewed this alert.
   final bool read;
 
+  /// Whether the user has favorited this alert.
+  final bool favorited;
+
   const TransientAlert({
     required this.id,
     required this.source,
@@ -51,9 +54,10 @@ class TransientAlert {
     required this.receivedAt,
     this.eventTime,
     this.read = false,
+    this.favorited = false,
   });
 
-  TransientAlert copyWith({bool? read}) {
+  TransientAlert copyWith({bool? read, bool? favorited}) {
     return TransientAlert(
       id: id,
       source: source,
@@ -67,6 +71,7 @@ class TransientAlert {
       receivedAt: receivedAt,
       eventTime: eventTime,
       read: read ?? this.read,
+      favorited: favorited ?? this.favorited,
     );
   }
 
@@ -84,7 +89,11 @@ class TransientAlert {
     } else if (source == 'tns') {
       id = 'tns_${data['tns_id'] ?? DateTime.now().millisecondsSinceEpoch}';
     } else if (source == 'noaa') {
-      id = 'noaa_${data['flare_id'] ?? data['event_type']}_${DateTime.now().millisecondsSinceEpoch}';
+      // Use stable payload fields for deduplication.
+      final flareId = data['flare_id'] as String?;
+      final eventTimeStr = data['event_time'] as String?;
+      final stableKey = flareId ?? eventTimeStr ?? '${DateTime.now().millisecondsSinceEpoch}';
+      id = 'noaa_${eventType}_$stableKey';
     } else {
       id = 'alert_${DateTime.now().millisecondsSinceEpoch}';
     }
@@ -148,6 +157,7 @@ class TransientAlert {
         'receivedAt': receivedAt.toIso8601String(),
         if (eventTime != null) 'eventTime': eventTime!.toIso8601String(),
         'read': read,
+        'favorited': favorited,
       };
 
   factory TransientAlert.fromJson(Map<String, dynamic> json) {
@@ -169,6 +179,7 @@ class TransientAlert {
           ? DateTime.tryParse(json['eventTime'] as String)
           : null,
       read: (json['read'] as bool?) ?? false,
+      favorited: (json['favorited'] as bool?) ?? false,
     );
   }
 

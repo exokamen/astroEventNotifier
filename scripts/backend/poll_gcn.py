@@ -75,8 +75,12 @@ def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
     """Parse a raw Kafka message into an alert dict."""
     try:
         data = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
         logger.warning("Could not parse notice from topic %s", topic)
+        return None
+
+    if not isinstance(data, dict):
+        logger.warning("Skipping non-dict notice from topic %s", topic)
         return None
 
     event_type = _classify_topic(topic)
@@ -181,7 +185,14 @@ def poll_gcn() -> list[dict]:
                 if msg.error():
                     logger.warning("Kafka error: %s", msg.error())
                     continue
-                alert = _parse_notice(msg.topic(), msg.value())
+                try:
+                    alert = _parse_notice(msg.topic(), msg.value())
+                except Exception:
+                    logger.warning(
+                        "Skipping unparseable message on %s", msg.topic(),
+                        exc_info=True,
+                    )
+                    continue
                 if alert:
                     alerts.append(alert)
                     logger.info(

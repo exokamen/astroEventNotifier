@@ -199,18 +199,42 @@ class _AlertCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (!alert.read)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 4),
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      shape: BoxShape.circle,
+              Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  // Favorite button
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        alert.favorited
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        size: 18,
+                        color: alert.favorited
+                            ? Colors.red
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(alertsProvider.notifier)
+                            .toggleFavorite(alert.id);
+                      },
                     ),
                   ),
-                ),
+                  if (!alert.read)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),

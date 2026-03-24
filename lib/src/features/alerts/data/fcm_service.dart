@@ -4,8 +4,11 @@ import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/alert_repository.dart';
 import '../domain/alert_type.dart';
+import '../domain/transient_alert.dart';
 
 /// Whether Firebase was successfully initialized at app startup.
 /// Set in main.dart; checked by providers to skip FCM when unavailable.
@@ -131,7 +134,24 @@ class FcmService {
 /// Top-level handler for background FCM messages.
 ///
 /// Must be a top-level function (not a method or closure).
+/// Runs in a separate isolate — no access to the Riverpod container, so we
+/// initialise Hive independently and persist the alert directly.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint('FCM background message: ${message.messageId}');
+
+  final data = message.data;
+  if (data.isEmpty) return;
+
+  try {
+    await Hive.initFlutter();
+    final box = await Hive.openBox(AlertRepository.boxName);
+    final repo = AlertRepository(box);
+    final alert = TransientAlert.fromFcmData(data.cast<String, dynamic>());
+    await repo.add(alert);
+    await box.close();
+    debugPrint('FCM background: stored alert ${alert.id}');
+  } catch (e) {
+    debugPrint('FCM background handler error: $e');
+  }
 }

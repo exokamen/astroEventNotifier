@@ -8,7 +8,7 @@ import '../domain/transient_alert.dart';
 class AlertRepository {
   static const String boxName = 'transient_alerts';
   static const String _key = 'alerts';
-  static const int _maxAlerts = 500;
+  static const int _maxAlerts = 2000;
 
   final Box _box;
 
@@ -27,16 +27,24 @@ class AlertRepository {
     }
   }
 
-  /// Add a new alert (prepended). Trims to [_maxAlerts].
+  /// Add a new alert (prepended). Trims non-favorited to [_maxAlerts].
+  /// Favorited alerts are never trimmed.
   Future<void> add(TransientAlert alert) async {
     final existing = loadAll();
     // Deduplicate by ID
     existing.removeWhere((a) => a.id == alert.id);
     existing.insert(0, alert);
-    // Trim oldest
-    final trimmed =
-        existing.length > _maxAlerts ? existing.sublist(0, _maxAlerts) : existing;
-    await _save(trimmed);
+    // Split favorited vs non-favorited; only trim the non-favorited portion.
+    final favorited = existing.where((a) => a.favorited).toList();
+    final nonFavorited = existing.where((a) => !a.favorited).toList();
+    final trimmedNon = nonFavorited.length > _maxAlerts
+        ? nonFavorited.sublist(0, _maxAlerts)
+        : nonFavorited;
+    // Merge back: favorited stay in original order, trimmed non-favorited after them.
+    // Re-sort by receivedAt descending so newest stays first.
+    final merged = [...favorited, ...trimmedNon]
+      ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
+    await _save(merged);
   }
 
   /// Mark an alert as read.
@@ -53,6 +61,15 @@ class AlertRepository {
     final alerts = loadAll();
     final updated = alerts.map((a) => a.copyWith(read: true)).toList();
     await _save(updated);
+  }
+
+  /// Toggle the favorited flag on an alert.
+  Future<void> toggleFavorite(String alertId) async {
+    final alerts = loadAll();
+    final idx = alerts.indexWhere((a) => a.id == alertId);
+    if (idx == -1) return;
+    alerts[idx] = alerts[idx].copyWith(favorited: !alerts[idx].favorited);
+    await _save(alerts);
   }
 
   /// Clear all alerts.

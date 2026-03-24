@@ -77,6 +77,15 @@ class AlertsNotifier extends Notifier<List<TransientAlert>> {
       openSub?.cancel();
     });
 
+    // Check for a message that launched the app from terminated state.
+    if (firebaseAvailable) {
+      FirebaseMessaging.instance.getInitialMessage().then((message) {
+        if (message != null) {
+          _handleMessage(message);
+        }
+      }).catchError((_) {});
+    }
+
     // Load persisted alerts, filtered by user's magnitude threshold.
     final all = repo.loadAll();
     return _applyMagnitudeFilter(all, settings.alertMagnitudeThreshold);
@@ -120,6 +129,16 @@ class AlertsNotifier extends Notifier<List<TransientAlert>> {
     final repo = ref.read(alertRepositoryProvider);
     await repo.clearAll();
     state = [];
+  }
+
+  /// Toggle the favorited flag on an alert.
+  Future<void> toggleFavorite(String alertId) async {
+    final repo = ref.read(alertRepositoryProvider);
+    await repo.toggleFavorite(alertId);
+    state = [
+      for (final a in state)
+        if (a.id == alertId) a.copyWith(favorited: !a.favorited) else a,
+    ];
   }
 
   /// Reload alerts from storage.
