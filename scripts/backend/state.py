@@ -14,6 +14,7 @@ DEFAULT_STATE = {
     "last_tns_report_id": 0,
     "last_noaa_flare_ids": [],
     "last_noaa_kp_timestamp": "",
+    "last_gcn_circular_id": 0,
 }
 
 

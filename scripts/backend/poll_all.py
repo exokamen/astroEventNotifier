@@ -6,14 +6,19 @@ Runs two poll cycles per invocation (~2.5 min effective interval).
 Usage:
     python poll_all.py          # normal run (2 cycles)
     python poll_all.py --once   # single cycle (for testing)
+    
+Environment variables can be set directly or loaded from scripts/backend/.env
 """
 
 import argparse
 import logging
+import os
 import sys
 import time
+from pathlib import Path
 
 from poll_gcn import poll_gcn
+from poll_gcn_circulars import poll_gcn_circulars
 from poll_noaa import poll_noaa
 from poll_tns import poll_tns
 from send_fcm import init_firebase, send_alert
@@ -26,6 +31,18 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 INTER_CYCLE_SLEEP = 150  # seconds between the two poll cycles
+
+
+def load_env() -> None:
+    """Load environment variables from .env if it exists."""
+    env_file = Path(__file__).parent / ".env"
+    if env_file.exists():
+        with open(env_file) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, val = line.split("=", 1)
+                    os.environ.setdefault(key.strip(), val.strip())
 
 
 def run_cycle() -> None:
@@ -42,7 +59,18 @@ def run_cycle() -> None:
             send_alert(alert)
     except Exception:
         logger.exception("GCN poll failed")
-        gcn_alerts = []
+
+    # --- GCN Circulars (Swift/Fermi GRBs not yet on Kafka stream) ---
+    try:
+        circ_alerts, new_circ_id = poll_gcn_circulars(
+            state.get("last_gcn_circular_id", 0)
+        )
+        state["last_gcn_circular_id"] = new_circ_id
+        total_new += len(circ_alerts)
+        for alert in circ_alerts:
+            send_alert(alert)
+    except Exception:
+        logger.exception("GCN Circulars poll failed")
 
     # --- TNS (optional — skipped if credentials not configured) ---
     try:
@@ -84,6 +112,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    load_env()  # Load from .env if available
     init_firebase()
 
     # Cycle 1

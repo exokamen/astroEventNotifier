@@ -48,3 +48,9 @@ app.*.map.json
 fcm_secrets/
 **/google-services.json
 **/GoogleService-Info.plist
+
+# Environment files (contain secrets — never commit)
+.env
+.env.local
+scripts/backend/.env
+scripts/backend/.env.local

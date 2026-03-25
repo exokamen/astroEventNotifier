@@ -28,19 +28,25 @@ logger = logging.getLogger(__name__)
 # ---------- Topic → event-type classification ----------
 
 _TOPIC_CLASSIFIERS: list[tuple[list[str], str]] = [
-    (["swift.bat", "fermi.gbm", "fermi.lat", "svom", "integral", "calet"],
+    (["swift.bat", "fermi.gbm", "fermi.lat", "svom", "integral", "calet",
+      "burstcube"],
      "grb"),
     (["lvc", "ligo", "virgo", "kagra"], "gw"),
     (["icecube", "km3net"], "neutrino"),
     (["einstein_probe", "maxi"], "xray"),
-    (["chime"], "frb"),
-    (["sn", "supernova"], "supernova"),
+    (["chime", "dsa110", "frb"], "frb"),
+    (["sn", "supernova", "superk"], "supernova"),
 ]
 
+# Topics whose names contain these substrings are test/simulation events
+# and should be discarded before sending to users.
+_TEST_TOPIC_FRAGMENTS = [".test.", ".test_"]
+
 # Limits
-_MAX_ALERTS = 50
-_CONSUME_TIMEOUT = 5.0  # seconds per consume() batch
-_MAX_EMPTY_POLLS = 3    # stop after N consecutive empty batches
+_MAX_ALERTS_PER_TYPE = 20   # cap per event type so one noisy topic can't starve others
+_MAX_ALERTS_TOTAL = 220     # hard ceiling across all types
+_CONSUME_TIMEOUT = 15.0     # seconds per consume() batch
+_MAX_EMPTY_POLLS = 10       # stop after N consecutive empty batches (allows ~60s for rebalance)
 
 
 def _classify_topic(topic: str) -> str:
@@ -158,9 +164,13 @@ def poll_gcn() -> list[dict]:
     try:
         # Discover all notice topics dynamically so new missions are
         # picked up automatically without code changes.
+        # Filter out test/simulation topics — they produce high volumes of
+        # fake events that would flood the user's alert feed.
         meta = consumer.list_topics(timeout=10)
         notice_topics = sorted(
-            t for t in meta.topics if t.startswith("gcn.notices.")
+            t for t in meta.topics
+            if t.startswith("gcn.notices.")
+            and not any(frag in t for frag in _TEST_TOPIC_FRAGMENTS)
         )
         if not notice_topics:
             logger.warning("No gcn.notices.* topics found on GCN Kafka")
@@ -173,8 +183,10 @@ def poll_gcn() -> list[dict]:
 
         alerts: list[dict] = []
         empty_polls = 0
+        # Track per-type counts so one noisy topic can't exhaust the budget.
+        type_counts: dict[str, int] = {}
 
-        while empty_polls < _MAX_EMPTY_POLLS and len(alerts) < _MAX_ALERTS:
+        while empty_polls < _MAX_EMPTY_POLLS and len(alerts) < _MAX_ALERTS_TOTAL:
             msgs = consumer.consume(
                 num_messages=50, timeout=_CONSUME_TIMEOUT
             )
@@ -195,20 +207,38 @@ def poll_gcn() -> list[dict]:
                     )
                     continue
                 if alert:
+                    etype = alert["event_type"]
+                    if type_counts.get(etype, 0) >= _MAX_ALERTS_PER_TYPE:
+                        logger.debug(
+                            "Skipping %s (type cap reached: %d/%d)",
+                            etype,
+                            type_counts[etype],
+                            _MAX_ALERTS_PER_TYPE,
+                        )
+                        continue  # skip — this type has hit its cap
+                    type_counts[etype] = type_counts.get(etype, 0) + 1
                     alerts.append(alert)
                     logger.info(
-                        "GCN [%s] %s",
-                        alert["event_type"],
+                        "GCN [%s] (%d/%d) [total %d/%d] %s",
+                        etype,
+                        type_counts[etype],
+                        _MAX_ALERTS_PER_TYPE,
+                        len(alerts),
+                        _MAX_ALERTS_TOTAL,
                         alert["subject"],
                     )
 
         if alerts:
             consumer.commit()
-            logger.info("Consumed %d new GCN notice(s)", len(alerts))
+            logger.info(
+                "Consumed %d new GCN notice(s): %s",
+                len(alerts),
+                ", ".join(f"{k}={v}" for k, v in sorted(type_counts.items())),
+            )
         else:
             logger.info("No new GCN notices")
 
-        return alerts[:_MAX_ALERTS]
+        return alerts
 
     except Exception:
         logger.exception("GCN Kafka consumption failed")
