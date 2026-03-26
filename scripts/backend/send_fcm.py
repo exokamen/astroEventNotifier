@@ -82,6 +82,8 @@ def _title(alert: dict) -> str:
         if alert.get("event_type") == "solar_flare":
             return f"Solar Flare: {alert.get('flare_class', '?')}-class"
         return f"Geomagnetic Storm: Kp {alert.get('kp_index', '?')}"
+    if source == "alerce":
+        return alert.get("subject", "ALeRCE Transient")[:100]
     return "StarGAZER Alert"
 
 

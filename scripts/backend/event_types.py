@@ -54,10 +54,14 @@ NOAA_EVENT_TYPES = {
     },
 }
 
-# TNS (Transient Name Server) event types.
-TNS_EVENT_TYPES = {
-    "transient": {
-        "label": "TNS Transients",
-        "fcm_topic": "astro_tns_transient",
+# ALeRCE broker event types (ML-classified ZTF transients).
+ALERCE_EVENT_TYPES = {
+    "supernova": {
+        "label": "Supernovae (ALeRCE)",
+        "fcm_topic": "astro_alerce_supernova",
+    },
+    "nova": {
+        "label": "Novae (ALeRCE)",
+        "fcm_topic": "astro_alerce_nova",
     },
 }

@@ -2,3 +2,6 @@ requests>=2.31.0
 beautifulsoup4>=4.12.0
 firebase-admin>=6.4.0
 gcn-kafka>=0.3.3
+# ALeRCE client v2.3.0+ needed for survey= parameter.
+# PyPI only has 1.4.0; install from GitHub:
+alerce @ git+https://github.com/alercebroker/alerce_client.git

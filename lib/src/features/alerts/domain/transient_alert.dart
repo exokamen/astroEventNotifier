@@ -5,7 +5,7 @@ class TransientAlert {
   /// Unique identifier (e.g. "gcn_12345" or "noaa_flare_abc").
   final String id;
 
-  /// Source system: "gcn", "tns", or "noaa".
+  /// Source system: "gcn", "alerce", or "noaa".
   final String source;
 
   /// The alert type (matches an [AlertType]).
@@ -17,7 +17,7 @@ class TransientAlert {
   /// Detailed body text.
   final String body;
 
-  /// URL to the full report (GCN circular, SWPC page, TNS page).
+  /// URL to the full report (GCN circular, SWPC page, ALeRCE page).
   final String url;
 
   /// Apparent magnitude, if extracted. Null if unavailable.
@@ -86,8 +86,8 @@ class TransientAlert {
     String id;
     if (source == 'gcn') {
       id = 'gcn_${data['notice_id'] ?? DateTime.now().millisecondsSinceEpoch}';
-    } else if (source == 'tns') {
-      id = 'tns_${data['tns_id'] ?? DateTime.now().millisecondsSinceEpoch}';
+    } else if (source == 'alerce') {
+      id = 'alerce_${data['alerce_oid'] ?? DateTime.now().millisecondsSinceEpoch}';
     } else if (source == 'noaa') {
       // Use stable payload fields for deduplication.
       final flareId = data['flare_id'] as String?;
@@ -106,7 +106,7 @@ class TransientAlert {
         (data['flare_class'] as String).isNotEmpty) {
       title = 'Solar Flare: ${data['flare_class']}-class';
     } else if (data.containsKey('name') && (data['name'] as String).isNotEmpty) {
-      title = 'TNS: ${data['name']}';
+      title = data['name'] as String;
     } else if (data.containsKey('kp_index')) {
       title = 'Geomagnetic Storm: Kp ${data['kp_index']}';
     } else {

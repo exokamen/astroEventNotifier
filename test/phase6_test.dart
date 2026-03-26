@@ -34,10 +34,14 @@ void main() {
       );
     });
 
-    test('fromEventType maps TNS type correctly', () {
+    test('fromEventType maps ALeRCE types correctly', () {
       expect(
-        AlertType.fromEventType('transient', 'tns'),
-        AlertType.tnsTransient,
+        AlertType.fromEventType('supernova', 'alerce'),
+        AlertType.alerceSn,
+      );
+      expect(
+        AlertType.fromEventType('nova', 'alerce'),
+        AlertType.alerceNova,
       );
     });
 
@@ -52,7 +56,7 @@ void main() {
     test('fromTopic finds correct type', () {
       expect(AlertType.fromTopic('astro_gcn_frb'), AlertType.frb);
       expect(AlertType.fromTopic('astro_noaa_solar_flare'), AlertType.solarFlare);
-      expect(AlertType.fromTopic('astro_tns_transient'), AlertType.tnsTransient);
+      expect(AlertType.fromTopic('astro_alerce_supernova'), AlertType.alerceSn);
     });
 
     test('fromTopic returns null for unknown topic', () {
@@ -130,29 +134,29 @@ void main() {
       expect(alert.title, 'Geomagnetic Storm: Kp 7');
     });
 
-    test('parses TNS payload', () {
+    test('parses ALeRCE payload', () {
       final data = <String, dynamic>{
-        'source': 'tns',
-        'event_type': 'transient',
-        'fcm_topic': 'astro_tns_transient',
-        'tns_id': '2026abc',
-        'name': 'SN 2026abc',
-        'object_type': 'SN Ia',
-        'magnitude': '14.2',
-        'ra': '210.0',
-        'dec': '45.0',
-        'url': 'https://www.wis-tns.org/object/2026abc',
+        'source': 'alerce',
+        'event_type': 'supernova',
+        'fcm_topic': 'astro_alerce_supernova',
+        'alerce_oid': 'ZTF21abcdefg',
+        'name': 'ZTF21abcdefg',
+        'object_type': 'SNIa',
+        'magnitude': '17.5',
+        'ra': '210.12345',
+        'dec': '45.67890',
+        'url': 'https://alerce.online/object/ZTF21abcdefg',
       };
 
       final alert = TransientAlert.fromFcmData(data);
 
-      expect(alert.source, 'tns');
-      expect(alert.alertType, AlertType.tnsTransient);
-      expect(alert.id, 'tns_2026abc');
-      expect(alert.title, 'TNS: SN 2026abc');
-      expect(alert.magnitude, 14.2);
-      expect(alert.raDeg, 210.0);
-      expect(alert.decDeg, 45.0);
+      expect(alert.source, 'alerce');
+      expect(alert.alertType, AlertType.alerceSn);
+      expect(alert.id, 'alerce_ZTF21abcdefg');
+      expect(alert.title, 'ZTF21abcdefg');
+      expect(alert.magnitude, 17.5);
+      expect(alert.raDeg, closeTo(210.12345, 0.001));
+      expect(alert.decDeg, closeTo(45.67890, 0.001));
     });
 
     test('builds body with magnitude and coordinates', () {

@@ -265,7 +265,9 @@ class _AlertCard extends ConsumerWidget {
         icon = Icons.wb_sunny;
       case AlertType.geomagnetic:
         icon = Icons.public;
-      case AlertType.tnsTransient:
+      case AlertType.alerceSn:
+        icon = Icons.auto_awesome;
+      case AlertType.alerceNova:
         icon = Icons.new_releases;
     }
     return Icon(icon, size: 28, color: Colors.amber);

@@ -18,8 +18,9 @@ enum AlertType {
   solarFlare('Solar Flares', 'astro_noaa_solar_flare'),
   geomagnetic('Geomagnetic Storms', 'astro_noaa_geomagnetic'),
 
-  // TNS
-  tnsTransient('TNS Transients', 'astro_tns_transient');
+  // ALeRCE (ML-classified ZTF transients)
+  alerceSn('Supernovae (ALeRCE)', 'astro_alerce_supernova'),
+  alerceNova('Novae (ALeRCE)', 'astro_alerce_nova');
 
   final String displayName;
   final String fcmTopic;
@@ -41,8 +42,8 @@ enum AlertType {
         return values.where((t) => t.fcmTopic == 'astro_gcn_$eventType').firstOrNull;
       case 'noaa':
         return values.where((t) => t.fcmTopic == 'astro_noaa_$eventType').firstOrNull;
-      case 'tns':
-        return values.where((t) => t.fcmTopic == 'astro_tns_$eventType').firstOrNull;
+      case 'alerce':
+        return values.where((t) => t.fcmTopic == 'astro_alerce_$eventType').firstOrNull;
     }
     return null;
   }

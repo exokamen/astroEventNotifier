@@ -35,8 +35,5 @@ jobs:
           # GCN Notices — register at https://gcn.nasa.gov/quickstart
           GCN_CLIENT_ID: ${{ secrets.GCN_CLIENT_ID }}
           GCN_CLIENT_SECRET: ${{ secrets.GCN_CLIENT_SECRET }}
-          # Optional — TNS polling is skipped if these are not set.
-          TNS_API_KEY: ${{ secrets.TNS_API_KEY }}
-          TNS_BOT_ID: ${{ secrets.TNS_BOT_ID }}
-          TNS_BOT_NAME: ${{ secrets.TNS_BOT_NAME }}
+          # ALeRCE — free public API, no secrets needed.
         run: python poll_all.py

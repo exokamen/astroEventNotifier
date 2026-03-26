@@ -17,10 +17,10 @@ import sys
 import time
 from pathlib import Path
 
+from poll_alerce import poll_alerce
 from poll_gcn import poll_gcn
 from poll_gcn_circulars import poll_gcn_circulars
 from poll_noaa import poll_noaa
-from poll_tns import poll_tns
 from send_fcm import init_firebase, send_alert
 from state import read_state, write_state
 
@@ -72,16 +72,18 @@ def run_cycle() -> None:
     except Exception:
         logger.exception("GCN Circulars poll failed")
 
-    # --- TNS (optional — skipped if credentials not configured) ---
+    # --- ALeRCE (ML-classified ZTF transients — no auth needed) ---
     try:
-        tns_alerts, new_tns_id = poll_tns(state["last_tns_report_id"])
-        state["last_tns_report_id"] = new_tns_id
-        total_new += len(tns_alerts)
-        for alert in tns_alerts:
+        alerce_alerts, new_alerce_ts = poll_alerce(
+            state.get("last_alerce_poll_iso", "")
+        )
+        state["last_alerce_poll_iso"] = new_alerce_ts
+        total_new += len(alerce_alerts)
+        for alert in alerce_alerts:
             send_alert(alert)
     except Exception:
-        logger.exception("TNS poll failed")
-        tns_alerts = []
+        logger.exception("ALeRCE poll failed")
+        alerce_alerts = []
 
     # --- NOAA SWPC ---
     try:

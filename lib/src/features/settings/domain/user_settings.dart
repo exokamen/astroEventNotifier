@@ -90,7 +90,8 @@ class UserSettings {
       AlertType.gcnOther,
       AlertType.solarFlare,
       AlertType.geomagnetic,
-      AlertType.tnsTransient,
+      AlertType.alerceSn,
+      AlertType.alerceNova,
     },
     this.alertMagnitudeThreshold,
   });
