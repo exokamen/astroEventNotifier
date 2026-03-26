@@ -16,6 +16,7 @@ API-key approval queue.
 """
 
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -78,11 +79,21 @@ def poll_alerce(last_poll_iso: str) -> tuple[list[dict], str]:
     alerts: list[dict] = []
     seen_oids: set[str] = set()
 
-    for survey in _SURVEYS:
-        for cls in sorted(_INTERESTING_CLASSES):
+    # Query all survey×class combos concurrently.
+    tasks = [
+        (survey, cls)
+        for survey in _SURVEYS
+        for cls in sorted(_INTERESTING_CLASSES)
+    ]
+    with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+        futures = {
+            pool.submit(_query_class, client, survey, cls, since_mjd, min_first_mjd): (survey, cls)
+            for survey, cls in tasks
+        }
+        for fut in as_completed(futures):
+            survey, cls = futures[fut]
             try:
-                page_alerts = _query_class(client, survey, cls, since_mjd, min_first_mjd)
-                for a in page_alerts:
+                for a in fut.result():
                     oid = a["alerce_oid"]
                     if oid not in seen_oids:
                         seen_oids.add(oid)

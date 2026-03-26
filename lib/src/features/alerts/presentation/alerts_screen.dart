@@ -249,18 +249,10 @@ class _AlertCard extends ConsumerWidget {
         icon = Icons.flash_on;
       case AlertType.gw:
         icon = Icons.waves;
-      case AlertType.neutrino:
-        icon = Icons.blur_on;
-      case AlertType.xray:
-        icon = Icons.medical_services;
       case AlertType.frb:
         icon = Icons.cell_tower;
       case AlertType.supernova:
         icon = Icons.auto_awesome;
-      case AlertType.optical:
-        icon = Icons.visibility;
-      case AlertType.gcnOther:
-        icon = Icons.help_outline;
       case AlertType.solarFlare:
         icon = Icons.wb_sunny;
       case AlertType.geomagnetic:

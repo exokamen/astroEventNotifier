@@ -7,12 +7,8 @@ enum AlertType {
   // GCN event types
   grb('Gamma-Ray Bursts', 'astro_gcn_grb'),
   gw('Gravitational Waves', 'astro_gcn_gw'),
-  neutrino('Neutrinos', 'astro_gcn_neutrino'),
-  xray('X-ray Transients', 'astro_gcn_xray'),
   frb('Fast Radio Bursts', 'astro_gcn_frb'),
   supernova('Supernovae', 'astro_gcn_supernova'),
-  optical('Optical Transients', 'astro_gcn_optical'),
-  gcnOther('Other GCN Transients', 'astro_gcn_other'),
 
   // NOAA space-weather
   solarFlare('Solar Flares', 'astro_noaa_solar_flare'),

@@ -2,14 +2,15 @@ name: Poll Transient Alerts
 
 on:
   schedule:
-    # Every 5 minutes (GitHub Actions minimum interval).
-    - cron: '*/5 * * * *'
+    # Every 30 minutes — optimised single-cycle runs (~1-2 min each).
+    # Budget: ~1488 runs × ~1.5 min ≈ 1116 min/month (within 2000 free tier).
+    - cron: '*/30 * * * *'
   workflow_dispatch: # Allow manual triggering for testing.
 
 jobs:
   poll:
     runs-on: ubuntu-latest
-    timeout-minutes: 5 # Hard cap — ensures we never overlap.
+    timeout-minutes: 4 # Hard cap — ensures we never overlap.
 
     steps:
       - name: Checkout repository

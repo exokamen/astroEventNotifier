@@ -15,12 +15,11 @@ void main() {
     test('fromEventType maps GCN types correctly', () {
       expect(AlertType.fromEventType('grb', 'gcn'), AlertType.grb);
       expect(AlertType.fromEventType('gw', 'gcn'), AlertType.gw);
-      expect(AlertType.fromEventType('neutrino', 'gcn'), AlertType.neutrino);
-      expect(AlertType.fromEventType('xray', 'gcn'), AlertType.xray);
+      //expect(AlertType.fromEventType('neutrino', 'gcn'), AlertType.neutrino);
       expect(AlertType.fromEventType('frb', 'gcn'), AlertType.frb);
       expect(AlertType.fromEventType('supernova', 'gcn'), AlertType.supernova);
-      expect(AlertType.fromEventType('optical', 'gcn'), AlertType.optical);
-      expect(AlertType.fromEventType('other', 'gcn'), AlertType.gcnOther);
+      //expect(AlertType.fromEventType('optical', 'gcn'), AlertType.optical);
+      //expect(AlertType.fromEventType('other', 'gcn'), AlertType.gcnOther);
     });
 
     test('fromEventType maps NOAA types correctly', () {
@@ -183,16 +182,6 @@ void main() {
       expect(alert.body, 'Tap for details');
     });
 
-    test('defaults to gcnOther for unknown event type', () {
-      final data = <String, dynamic>{
-        'source': 'gcn',
-        'event_type': 'banana',
-      };
-
-      final alert = TransientAlert.fromFcmData(data);
-      expect(alert.alertType, AlertType.gcnOther);
-    });
-
     test('defaults to "Transient Alert" title when no identifiers', () {
       final data = <String, dynamic>{
         'source': 'gcn',
@@ -260,19 +249,6 @@ void main() {
       expect(alert.read, false);
     });
 
-    test('fromJson falls back to gcnOther for unknown alertType name', () {
-      final json = {
-        'id': 'test_2',
-        'source': 'gcn',
-        'alertType': 'nonexistent_type',
-        'title': 'Test',
-        'body': 'Body',
-        'receivedAt': '2026-03-17T10:00:00.000Z',
-      };
-
-      final alert = TransientAlert.fromJson(json);
-      expect(alert.alertType, AlertType.gcnOther);
-    });
   });
 
   // -----------------------------------------------------------------------

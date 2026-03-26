@@ -82,12 +82,10 @@ class UserSettings {
     this.enabledAlertTypes = const {
       AlertType.grb,
       AlertType.gw,
-      AlertType.neutrino,
-      AlertType.xray,
       AlertType.frb,
       AlertType.supernova,
-      AlertType.optical,
-      AlertType.gcnOther,
+      //AlertType.optical,
+      //AlertType.gcnOther,
       AlertType.solarFlare,
       AlertType.geomagnetic,
       AlertType.alerceSn,
@@ -216,7 +214,7 @@ class UserSettings {
     return names
         .map((n) => AlertType.values.firstWhere(
               (t) => t.name == n,
-              orElse: () => AlertType.gcnOther,
+              //orElse: () => AlertType.gcnOther,
             ))
         .toSet();
   }

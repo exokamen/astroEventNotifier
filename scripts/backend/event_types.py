@@ -16,14 +16,6 @@ GCN_EVENT_TYPES = {
         "label": "Gravitational Waves",
         "fcm_topic": "astro_gcn_gw",
     },
-    "neutrino": {
-        "label": "Neutrinos",
-        "fcm_topic": "astro_gcn_neutrino",
-    },
-    "xray": {
-        "label": "X-ray Transients",
-        "fcm_topic": "astro_gcn_xray",
-    },
     "frb": {
         "label": "Fast Radio Bursts",
         "fcm_topic": "astro_gcn_frb",
@@ -31,14 +23,6 @@ GCN_EVENT_TYPES = {
     "supernova": {
         "label": "Supernovae",
         "fcm_topic": "astro_gcn_supernova",
-    },
-    "optical": {
-        "label": "Optical Transients",
-        "fcm_topic": "astro_gcn_optical",
-    },
-    "other": {
-        "label": "Other Transients",
-        "fcm_topic": "astro_gcn_other",
     },
 }
 

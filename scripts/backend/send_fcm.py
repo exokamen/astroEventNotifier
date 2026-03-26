@@ -26,7 +26,11 @@ def init_firebase() -> bool:
         import firebase_admin
         from firebase_admin import credentials
 
-        cred = credentials.Certificate(json.loads(sa_json))
+        # FCM_SERVICE_ACCOUNT can be either a file path or raw JSON content.
+        if sa_json.strip().startswith("{"):
+            cred = credentials.Certificate(json.loads(sa_json))
+        else:
+            cred = credentials.Certificate(sa_json.strip())
         firebase_admin.initialize_app(cred)
         _firebase_ready = True
         logger.info("Firebase initialized")

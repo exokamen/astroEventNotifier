@@ -1,24 +1,23 @@
-"""Poll GCN Notices for real-time transient alerts via Kafka.
+"""Poll GCN for real-time transient alerts via Kafka.
 
-Uses the gcn-kafka client to consume machine-generated notices from
-GCN's Kafka stream.  Notices arrive seconds to minutes after an
-event — much faster than GCN Circulars, which are written later by
-humans.
+Subscribes to three families of GCN Kafka topics:
+
+1. ``gcn.notices.*``       – new-format JSON notices (Einstein Probe, SVOM, …)
+2. ``gcn.classic.text.*``  – classic text notices (Swift BAT, Fermi GBM)
+3. ``gcn.circulars``       – human-written circulars (GRB follow-up reports)
 
 Requires GCN credentials: register at https://gcn.nasa.gov/quickstart
 to obtain a client_id and client_secret, then set them as environment
-variables (GCN_CLIENT_ID, GCN_CLIENT_SECRET).
+variables GCN_CLIENT_ID and GCN_CLIENT_SECRET.
 
 Kafka consumer-group offsets are committed after each successful poll
 so the next run picks up where this one left off.
-
-No events are filtered — every notice is returned as an alert.
-Filtering by type and magnitude is left to the Flutter client.
 """
 
 import json
 import logging
 import os
+import re
 from typing import Optional
 
 from event_types import GCN_EVENT_TYPES
@@ -28,35 +27,69 @@ logger = logging.getLogger(__name__)
 # ---------- Topic → event-type classification ----------
 
 _TOPIC_CLASSIFIERS: list[tuple[list[str], str]] = [
-    (["swift.bat", "fermi.gbm", "fermi.lat", "svom", "integral", "calet",
-      "burstcube"],
+    (["swift_bat", "swift.bat", "fermi_gbm", "fermi.gbm", "fermi_lat",
+      "fermi.lat", "svom", "integral", "calet", "burstcube", "gecam"],
      "grb"),
     (["lvc", "ligo", "virgo", "kagra"], "gw"),
-    (["icecube", "km3net"], "neutrino"),
-    (["einstein_probe", "maxi"], "xray"),
     (["chime", "dsa110", "frb"], "frb"),
     (["sn", "supernova", "superk"], "supernova"),
 ]
 
+# Event types we actually care about — used to filter gcn.notices.* topics.
+_WANTED_EVENT_TYPES = {"grb", "gw", "frb", "supernova"}
+
+# Classic text topics we explicitly subscribe to.
+# These carry the main Swift BAT and Fermi GBM GRB alerts which are
+# NOT available under gcn.notices.* (only gcn.classic.text.*).
+_CLASSIC_TEXT_GRB_TOPICS = [
+    "gcn.classic.text.FERMI_GBM_FLT_POS",
+    "gcn.classic.text.FERMI_GBM_GND_POS",
+    "gcn.classic.text.FERMI_GBM_FIN_POS",
+    "gcn.classic.text.FERMI_GBM_SUBTHRESH",
+    "gcn.classic.text.FERMI_LAT_POS_INI",
+    "gcn.classic.text.FERMI_LAT_POS_UPD",
+    "gcn.classic.text.SWIFT_BAT_GRB_POS_ACK",
+    "gcn.classic.text.SWIFT_BAT_TRANS",
+    "gcn.classic.text.SWIFT_XRT_POSITION",
+    "gcn.classic.text.INTEGRAL_WAKEUP",
+    "gcn.classic.text.INTEGRAL_REFINED",
+    "gcn.classic.text.GECAM_FLT",
+    "gcn.classic.text.GECAM_GND",
+    "gcn.classic.text.CALET_GBM_FLT_LC",
+]
+
+# Subscribe to the Circulars stream too (replaces the broken REST API).
+_CIRCULARS_TOPIC = "gcn.circulars"
+
 # Topics whose names contain these substrings are test/simulation events
 # and should be discarded before sending to users.
-_TEST_TOPIC_FRAGMENTS = [".test.", ".test_"]
+_TEST_TOPIC_FRAGMENTS = [".test.", ".test_", "_POS_TEST", "_GRB_POS_TEST"]
+
+# Regex patterns for identifying GRB circulars.
+_GRB_CIRC_RE = re.compile(
+    r"\b(GRB\s+\d{6}[A-Z]?|swift.*detect|fermi.*detect|svom.*detect)",
+    re.IGNORECASE,
+)
+_GRB_NAME_RE = re.compile(r"\bGRB\s+(\d{6}[A-Z]?)", re.IGNORECASE)
 
 # Limits
 _MAX_ALERTS_PER_TYPE = 20   # cap per event type so one noisy topic can't starve others
 _MAX_ALERTS_TOTAL = 220     # hard ceiling across all types
-_CONSUME_TIMEOUT = 15.0     # seconds per consume() batch
-_MAX_EMPTY_POLLS = 10       # stop after N consecutive empty batches (allows ~60s for rebalance)
+_CONSUME_TIMEOUT = 10.0     # seconds per consume() batch
+_MAX_EMPTY_POLLS = 5        # stop after N consecutive empty batches (~50s covers rebalance)
 
 
-def _classify_topic(topic: str) -> str:
-    """Map a GCN Kafka topic name to our event_type key."""
+def _classify_topic(topic: str) -> Optional[str]:
+    """Map a GCN Kafka topic name to our event_type key.
+
+    Returns None for topics that don't match any wanted type.
+    """
     lower = topic.lower()
     for fragments, event_type in _TOPIC_CLASSIFIERS:
         for frag in fragments:
             if frag in lower:
                 return event_type
-    return "other"
+    return None
 
 
 def _extract_notice_id(data: dict) -> str:
@@ -78,7 +111,22 @@ def _build_subject(topic: str, data: dict) -> str:
 
 
 def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
-    """Parse a raw Kafka message into an alert dict."""
+    """Parse a raw Kafka message into an alert dict.
+
+    Handles three formats:
+    - JSON  (gcn.notices.*)
+    - Classic text  (gcn.classic.text.*)
+    - Circulars  (gcn.circulars)
+    """
+    if topic == _CIRCULARS_TOPIC:
+        return _parse_circular(raw)
+    if topic.startswith("gcn.classic.text."):
+        return _parse_classic_text(topic, raw)
+    return _parse_json_notice(topic, raw)
+
+
+def _parse_json_notice(topic: str, raw: bytes) -> Optional[dict]:
+    """Parse a JSON-format notice (gcn.notices.*)."""
     try:
         data = json.loads(raw)
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
@@ -90,6 +138,8 @@ def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
         return None
 
     event_type = _classify_topic(topic)
+    if not event_type:
+        return None  # unrecognised topic — skip
     fcm_topic = GCN_EVENT_TYPES[event_type]["fcm_topic"]
 
     notice_id = _extract_notice_id(data)
@@ -121,6 +171,95 @@ def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
         "dec": str(dec) if dec is not None else "",
         "magnitude": "",
     }
+
+
+def _parse_classic_text(topic: str, raw: bytes) -> Optional[dict]:
+    """Parse a GCN Classic text-format notice (key: value lines)."""
+    try:
+        text = raw.decode("utf-8", errors="replace")
+    except Exception:
+        return None
+
+    def _val(key: str) -> str:
+        m = re.search(rf"^{key}:\s*(.+)$", text, re.MULTILINE | re.IGNORECASE)
+        return m.group(1).strip() if m else ""
+
+    # Extract coordinates — classic notices use key names like
+    # GRB_RA / SRC_RA / EVENT_RA depending on mission.
+    ra_str = _val(r"(?:GRB|SRC|EVENT)_RA") or _val("RA")
+    dec_str = _val(r"(?:GRB|SRC|EVENT)_DEC") or _val("DEC")
+    ra = _extract_float(ra_str)
+    dec = _extract_float(dec_str)
+
+    trigger_time = _val("GRB_DATE") or _val("EVENT_DATE")
+    trigger_num = _val("TRIGGER_NUM")
+    title = _val("TITLE") or _val("NOTICE_TYPE") or topic.split(".")[-1]
+
+    mission = topic.replace("gcn.classic.text.", "").replace("_", " ")
+    subject = f"GCN Classic: {mission}"
+    if trigger_time:
+        subject += f" — {trigger_time}"
+
+    event_type = _classify_topic(topic)
+    if not event_type:
+        return None
+    fcm_topic = GCN_EVENT_TYPES[event_type]["fcm_topic"]
+    notice_id = f"classic_{topic.split('.')[-1]}_{trigger_num}" if trigger_num else ""
+
+    return {
+        "source": "gcn",
+        "event_type": event_type,
+        "fcm_topic": fcm_topic,
+        "notice_id": notice_id or topic,
+        "notice_topic": topic,
+        "subject": subject[:100],
+        "event_time": trigger_time,
+        "url": "",
+        "ra": f"{ra:.5f}" if ra is not None else "",
+        "dec": f"{dec:.5f}" if dec is not None else "",
+        "magnitude": "",
+    }
+
+
+def _parse_circular(raw: bytes) -> Optional[dict]:
+    """Parse a GCN Circular from the ``gcn.circulars`` Kafka topic."""
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+        return None
+
+    if not isinstance(data, dict):
+        return None
+
+    subject = data.get("subject", "") or data.get("title", "")
+    circ_id = data.get("circularId", "") or data.get("id", "")
+
+    # Only forward GRB-related circulars to avoid noise.
+    if not _GRB_CIRC_RE.search(subject):
+        return None
+
+    grb_match = _GRB_NAME_RE.search(subject)
+    name = f"GRB {grb_match.group(1)}" if grb_match else ""
+
+    return {
+        "source": "gcn",
+        "event_type": "grb",
+        "fcm_topic": GCN_EVENT_TYPES["grb"]["fcm_topic"],
+        "notice_id": str(circ_id) if circ_id else "",
+        "notice_topic": _CIRCULARS_TOPIC,
+        "subject": subject[:100],
+        "event_time": "",
+        "url": f"https://gcn.nasa.gov/circulars/{circ_id}" if circ_id else "",
+        "ra": "",
+        "dec": "",
+        "magnitude": "",
+    }
+
+
+def _extract_float(s: str) -> Optional[float]:
+    """Pull the first floating-point number from a string."""
+    m = re.search(r"[+-]?\d+\.?\d*", s)
+    return float(m.group()) if m else None
 
 
 def poll_gcn() -> list[dict]:
@@ -171,15 +310,27 @@ def poll_gcn() -> list[dict]:
             t for t in meta.topics
             if t.startswith("gcn.notices.")
             and not any(frag in t for frag in _TEST_TOPIC_FRAGMENTS)
+            and _classify_topic(t) in _WANTED_EVENT_TYPES
         )
-        if not notice_topics:
-            logger.warning("No gcn.notices.* topics found on GCN Kafka")
+
+        # Add classic text GRB topics (Swift BAT, Fermi GBM, etc.)
+        classic_topics = [
+            t for t in _CLASSIC_TEXT_GRB_TOPICS if t in meta.topics
+        ]
+
+        # Add circulars topic
+        circulars = [_CIRCULARS_TOPIC] if _CIRCULARS_TOPIC in meta.topics else []
+
+        all_topics = sorted(set(notice_topics + classic_topics + circulars))
+        if not all_topics:
+            logger.warning("No GCN topics found on Kafka")
             return []
 
         logger.info(
-            "Subscribing to %d GCN notice topic(s)", len(notice_topics)
+            "Subscribing to %d GCN topic(s) (%d notices, %d classic, %d circulars)",
+            len(all_topics), len(notice_topics), len(classic_topics), len(circulars),
         )
-        consumer.subscribe(notice_topics)
+        consumer.subscribe(all_topics)
 
         alerts: list[dict] = []
         empty_polls = 0

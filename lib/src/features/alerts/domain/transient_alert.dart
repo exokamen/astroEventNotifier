@@ -80,7 +80,7 @@ class TransientAlert {
     final source = data['source'] as String? ?? '';
     final eventType = data['event_type'] as String? ?? '';
     final alertType =
-        AlertType.fromEventType(eventType, source) ?? AlertType.gcnOther;
+        AlertType.fromEventType(eventType, source) ?? AlertType.grb;
 
     // Build a unique ID
     String id;
@@ -166,7 +166,7 @@ class TransientAlert {
       source: json['source'] as String,
       alertType: AlertType.values.firstWhere(
         (t) => t.name == json['alertType'],
-        orElse: () => AlertType.gcnOther,
+        orElse: () => AlertType.grb,
       ),
       title: json['title'] as String,
       body: json['body'] as String,

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 
@@ -72,9 +72,21 @@ class AlertsNotifier extends Notifier<List<TransientAlert>> {
       }
     }
 
+    // Reload from Hive when the app resumes from background so that
+    // alerts persisted by the background FCM handler become visible
+    // without the user having to tap the notification.
+    final lifecycleListener = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state == AppLifecycleState.resumed) {
+          reload();
+        }
+      },
+    );
+
     ref.onDispose(() {
       sub.cancel();
       openSub?.cancel();
+      lifecycleListener.dispose();
     });
 
     // Check for a message that launched the app from terminated state.
