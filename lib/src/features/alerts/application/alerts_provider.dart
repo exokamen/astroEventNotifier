@@ -143,6 +143,15 @@ class AlertsNotifier extends Notifier<List<TransientAlert>> {
     state = [];
   }
 
+  /// Clear all non-favorited alerts, keeping favorites.
+  Future<void> clearNonFavorited() async {
+    final repo = ref.read(alertRepositoryProvider);
+    await repo.clearNonFavorited();
+    final settings = ref.read(settingsProvider);
+    state = _applyMagnitudeFilter(
+        repo.loadAll(), settings.alertMagnitudeThreshold);
+  }
+
   /// Toggle the favorited flag on an alert.
   Future<void> toggleFavorite(String alertId) async {
     final repo = ref.read(alertRepositoryProvider);

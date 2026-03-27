@@ -40,7 +40,7 @@ class LunarPhasesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
           title: p.type.displayName,
           description:
               '${p.type.displayName} — Moon illumination $illumPct%.',
-          category: EventCategory.lunarPhases,
+          category: EventCategory.meteorShowers, // placeholder; provider is unused
           dateTimeUtc: p.dateTimeUtc,
         );
       }).toList()

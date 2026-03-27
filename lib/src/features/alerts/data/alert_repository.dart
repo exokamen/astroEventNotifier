@@ -77,6 +77,17 @@ class AlertRepository {
     await _box.delete(_key);
   }
 
+  /// Clear all non-favorited alerts, keeping favorites.
+  Future<void> clearNonFavorited() async {
+    final alerts = loadAll();
+    final favorites = alerts.where((a) => a.favorited).toList();
+    if (favorites.isEmpty) {
+      await _box.delete(_key);
+    } else {
+      await _save(favorites);
+    }
+  }
+
   /// Number of unread alerts.
   int unreadCount() {
     return loadAll().where((a) => !a.read).length;

@@ -1,4 +1,5 @@
 import '../../../features/settings/domain/user_settings.dart';
+import 'observability_score.dart';
 
 /// Base model for all astronomical events displayed in the app.
 class AstroEvent {
@@ -40,6 +41,10 @@ class AstroEvent {
   /// "Jupiter", "Mira"). Falls back to [title] when null.
   final String? targetName;
 
+  /// Observability quality score, computed from altitude, Moon proximity,
+  /// twilight phase, and cloud cover. Null until scoring runs.
+  final ObservabilityScore? observabilityScore;
+
   const AstroEvent({
     required this.id,
     required this.title,
@@ -53,6 +58,7 @@ class AstroEvent {
     this.raDeg,
     this.decDeg,
     this.targetName,
+    this.observabilityScore,
   });
 
   /// Whether this event is in the future.
@@ -60,6 +66,25 @@ class AstroEvent {
 
   /// Duration of the event, if it has an end time.
   Duration? get duration => endDateTimeUtc?.difference(dateTimeUtc);
+
+  /// Returns a copy with the given fields replaced.
+  AstroEvent copyWith({ObservabilityScore? observabilityScore}) {
+    return AstroEvent(
+      id: id,
+      title: title,
+      description: description,
+      category: category,
+      dateTimeUtc: dateTimeUtc,
+      endDateTimeUtc: endDateTimeUtc,
+      altitudeDeg: altitudeDeg,
+      azimuthDeg: azimuthDeg,
+      magnitude: magnitude,
+      raDeg: raDeg,
+      decDeg: decDeg,
+      targetName: targetName,
+      observabilityScore: observabilityScore ?? this.observabilityScore,
+    );
+  }
 
   // ---------------------------------------------------------------------------
   // JSON serialization (used for Hive event cache & background worker)
@@ -88,7 +113,7 @@ class AstroEvent {
       description: json['description'] as String,
       category: EventCategory.values.firstWhere(
         (c) => c.name == json['category'],
-        orElse: () => EventCategory.lunarPhases,
+        orElse: () => EventCategory.meteorShowers,
       ),
       dateTimeUtc: DateTime.parse(json['dateTimeUtc'] as String),
       endDateTimeUtc: json['endDateTimeUtc'] != null

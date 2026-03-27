@@ -83,7 +83,7 @@ void main() {
         id: 'test_1',
         title: 'Test Event',
         description: 'A test event.',
-        category: EventCategory.lunarPhases,
+        category: EventCategory.meteorShowers,
         dateTimeUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
       );
 
@@ -95,7 +95,7 @@ void main() {
         id: 'test_2',
         title: 'Past Event',
         description: 'A past event.',
-        category: EventCategory.lunarPhases,
+        category: EventCategory.meteorShowers,
         dateTimeUtc: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
       );
 
@@ -122,7 +122,7 @@ void main() {
         id: 'test_4',
         title: 'Full Moon',
         description: 'Full moon event.',
-        category: EventCategory.lunarPhases,
+        category: EventCategory.meteorShowers,
         dateTimeUtc: DateTime.utc(2025, 6, 15),
       );
 
@@ -134,7 +134,6 @@ void main() {
     test('displayName returns human-readable names', () {
       // LunarPhaseType is in ephemeris_service which requires FFI,
       // so we test the EventCategory display names instead.
-      expect(EventCategory.lunarPhases.displayName, 'Lunar Phases');
       expect(EventCategory.meteorShowers.displayName, 'Meteor Showers');
       expect(EventCategory.planetRiseSet.displayName, 'Planet Rise/Set');
     });

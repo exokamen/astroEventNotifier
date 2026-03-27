@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/asteroid_position_service.dart';
 import '../data/comet_position_service.dart';
 import '../data/ephemeris_service.dart';
+import '../data/observability_service.dart';
 
 /// Provides the [EphemerisService] singleton.
 ///
@@ -29,4 +30,9 @@ final cometPositionServiceProvider = Provider<CometPositionService>((ref) {
 final asteroidPositionServiceProvider =
     Provider<AsteroidPositionService>((ref) {
   return AsteroidPositionService(ref.watch(ephemerisServiceProvider));
+});
+
+/// Provides the [ObservabilityService] singleton.
+final observabilityServiceProvider = Provider<ObservabilityService>((ref) {
+  return ObservabilityService(ref.watch(ephemerisServiceProvider));
 });

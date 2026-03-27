@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../settings/domain/user_settings.dart';
+import '../../weather/application/weather_provider.dart';
+import '../../weather/domain/hourly_weather.dart';
 import '../domain/astro_event.dart';
+import '../domain/observability_score.dart';
 import 'finder_chart.dart';
 
 /// Full-detail view for a single astronomical event, including a finder chart.
@@ -13,6 +16,8 @@ class EventDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final forecastMap = ref.watch(hourlyForecastProvider).value ?? {};
+
     return Scaffold(
       appBar: AppBar(
         leading: const BackButton(),
@@ -99,6 +104,24 @@ class EventDetailScreen extends ConsumerWidget {
             _DetailRow('Duration',
                 _fmtDuration(event.endDateTimeUtc!.difference(event.dateTimeUtc))),
           ],
+
+          // --- Weather ---
+          if (forecastMap.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Divider(),
+            _WeatherSection(
+              forecastMap: forecastMap,
+              eventTimeUtc: event.dateTimeUtc,
+            ),
+          ],
+
+          // --- Observability score ---
+          if (event.observabilityScore != null) ...[
+            const SizedBox(height: 8),
+            const Divider(),
+            _SectionTitle('Observability'),
+            _ObservabilityBreakdown(score: event.observabilityScore!),
+          ],
         ],
       ),
     );
@@ -153,8 +176,6 @@ class EventDetailScreen extends ConsumerWidget {
 
   IconData _categoryIcon(EventCategory c) {
     switch (c) {
-      case EventCategory.lunarPhases:
-        return Icons.nightlight_round;
       case EventCategory.meteorShowers:
         return Icons.grain;
       case EventCategory.planetRiseSet:
@@ -171,17 +192,11 @@ class EventDetailScreen extends ConsumerWidget {
         return Icons.circle_outlined;
       case EventCategory.exoplanetTransits:
         return Icons.trip_origin;
-      case EventCategory.solarFlares:
-        return Icons.wb_sunny;
-      case EventCategory.transients:
-        return Icons.flash_on;
     }
   }
 
   String _categoryLabel(EventCategory c) {
     switch (c) {
-      case EventCategory.lunarPhases:
-        return 'Lunar Phase';
       case EventCategory.meteorShowers:
         return 'Meteor Shower';
       case EventCategory.planetRiseSet:
@@ -198,10 +213,6 @@ class EventDetailScreen extends ConsumerWidget {
         return 'Asteroid';
       case EventCategory.exoplanetTransits:
         return 'Exoplanet Transit';
-      case EventCategory.solarFlares:
-        return 'Solar Flare';
-      case EventCategory.transients:
-        return 'Transient';
     }
   }
 }
@@ -246,5 +257,178 @@ class _DetailRow extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _WeatherSection extends StatelessWidget {
+  final Map<DateTime, HourlyWeather> forecastMap;
+  final DateTime eventTimeUtc;
+
+  const _WeatherSection({
+    required this.forecastMap,
+    required this.eventTimeUtc,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nowUtc = DateTime.now().toUtc();
+    final nowKey = DateTime.utc(nowUtc.year, nowUtc.month, nowUtc.day, nowUtc.hour);
+    final eventKey = DateTime.utc(
+      eventTimeUtc.year,
+      eventTimeUtc.month,
+      eventTimeUtc.day,
+      eventTimeUtc.hour,
+    );
+
+    final current = forecastMap[nowKey];
+    final atEvent = forecastMap[eventKey];
+
+    if (current == null && atEvent == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(
+            'Weather',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: Colors.white70),
+          ),
+        ),
+        if (current != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text('Now', style: TextStyle(color: Colors.white70, fontSize: 13)),
+          ),
+          _weatherRow(current),
+        ],
+        if (atEvent != null && atEvent != current) ...[
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text('At event time', style: TextStyle(color: Colors.white70, fontSize: 13)),
+          ),
+          _weatherRow(atEvent),
+        ],
+      ],
+    );
+  }
+
+  Widget _weatherRow(HourlyWeather w) {
+    return Wrap(
+      spacing: 16,
+      runSpacing: 4,
+      children: [
+        _chip(Icons.thermostat, '${w.temperatureC.toStringAsFixed(1)} °C'),
+        _chip(Icons.water_drop_outlined, '${w.humidityPct} %'),
+        _chip(Icons.air, '${w.windSpeedKmh.toStringAsFixed(0)} km/h ${w.windDirection}'),
+        _chip(Icons.cloud_outlined, '${w.cloudCoverPct} %'),
+      ],
+    );
+  }
+
+  Widget _chip(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: Colors.white54),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(fontSize: 13)),
+      ],
+    );
+  }
+}
+
+class _ObservabilityBreakdown extends StatelessWidget {
+  final ObservabilityScore score;
+  const _ObservabilityBreakdown({required this.score});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Star rating + total
+        Row(
+          children: [
+            ...List.generate(5, (i) {
+              final pos = i + 1;
+              final IconData icon;
+              if (score.starRating >= pos) {
+                icon = Icons.star;
+              } else if (score.starRating >= pos - 0.5) {
+                icon = Icons.star_half;
+              } else {
+                icon = Icons.star_border;
+              }
+              return Icon(icon, size: 20, color: Colors.amber);
+            }),
+            const SizedBox(width: 8),
+            Text(
+              '${score.total.toStringAsFixed(0)} / 100',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _ScoreRow('Altitude', score.altitudeScore, 40),
+        _ScoreRow('Moon', score.moonScore, 30),
+        _ScoreRow('Dark sky', score.twilightScore, 20),
+        _ScoreRow('Cloud cover', score.cloudScore, 10),
+      ],
+    );
+  }
+}
+
+class _ScoreRow extends StatelessWidget {
+  final String label;
+  final double value;
+  final int max;
+  const _ScoreRow(this.label, this.value, this.max);
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = max > 0 ? value / max : 0.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(label,
+                style: const TextStyle(color: Colors.white54)),
+          ),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: fraction,
+                minHeight: 8,
+                backgroundColor: Colors.white12,
+                valueColor: AlwaysStoppedAnimation(_barColor(fraction)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 48,
+            child: Text(
+              '${value.toStringAsFixed(0)}/$max',
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Color _barColor(double fraction) {
+    if (fraction >= 0.75) return Colors.green;
+    if (fraction >= 0.45) return Colors.amber;
+    return Colors.redAccent;
   }
 }

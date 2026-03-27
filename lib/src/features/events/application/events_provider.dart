@@ -5,13 +5,15 @@ import 'selected_date_provider.dart';
 import '../../ephemeris/application/asteroid_events_provider.dart';
 import '../../ephemeris/application/comet_events_provider.dart';
 import '../../ephemeris/application/eclipse_events_provider.dart';
-import '../../ephemeris/application/lunar_phases_provider.dart';
+import '../../ephemeris/application/ephemeris_provider.dart';
 import '../../ephemeris/application/meteor_shower_provider.dart';
 import '../../ephemeris/application/planet_events_provider.dart';
 import '../../exoplanets/application/exoplanet_transit_events_provider.dart';
 import '../../iss/application/iss_passes_provider.dart';
+import '../../location/application/location_provider.dart';
 import '../../variable_stars/application/variable_star_events_provider.dart';
 import '../../settings/application/settings_provider.dart';
+import '../../weather/application/weather_provider.dart';
 import '../domain/astro_event.dart';
 
 /// Provides the aggregated list of upcoming astronomical events
@@ -26,7 +28,6 @@ class UpcomingEventsNotifier
   @override
   AsyncValue<List<AstroEvent>> build() {
     // Watch all upstream event sources.
-    final lunarState = ref.watch(lunarPhasesProvider);
     final meteorState = ref.watch(meteorShowerEventsProvider);
     final planetState = ref.watch(planetEventsProvider);
     final issState = ref.watch(issPassesProvider);
@@ -38,8 +39,7 @@ class UpcomingEventsNotifier
     final settings = ref.watch(settingsProvider);
 
     // If any source is loading, show loading.
-    if (lunarState is AsyncLoading ||
-        meteorState is AsyncLoading ||
+    if (meteorState is AsyncLoading ||
         planetState is AsyncLoading ||
         issState is AsyncLoading ||
         eclipseState is AsyncLoading ||
@@ -51,12 +51,6 @@ class UpcomingEventsNotifier
     }
 
     // If any source errored, surface the first error.
-    if (lunarState is AsyncError) {
-      return AsyncValue.error(
-        (lunarState as AsyncError).error,
-        (lunarState as AsyncError).stackTrace,
-      );
-    }
     if (meteorState is AsyncError) {
       return AsyncValue.error(
         (meteorState as AsyncError).error,
@@ -106,7 +100,6 @@ class UpcomingEventsNotifier
       );
     }
 
-    final lunarEvents = lunarState.value ?? [];
     final meteorEvents = meteorState.value ?? [];
     final planetEvents = planetState.value ?? [];
     final issEvents = issState.value ?? [];
@@ -124,7 +117,6 @@ class UpcomingEventsNotifier
         selectedDate.day == todayUtc.day;
     final enabledCategories = settings.enabledCategories;
     var filtered = <AstroEvent>[
-      ...lunarEvents,
       ...meteorEvents,
       ...planetEvents,
       ...issEvents,
@@ -141,16 +133,28 @@ class UpcomingEventsNotifier
     final all = filtered.toList()
       ..sort((a, b) => a.dateTimeUtc.compareTo(b.dateTimeUtc));
 
+    // --- Observability scoring ---
+    final location = ref.watch(locationProvider).value;
+    final cloudMap = ref.watch(cloudCoverProvider).value ?? {};
+    final ephReady = ref.watch(ephemerisInitProvider).hasValue;
+    final scored = (location != null && ephReady)
+        ? all.map((e) {
+            final obsService = ref.read(observabilityServiceProvider);
+            return e.copyWith(
+              observabilityScore: obsService.score(e, location, cloudMap),
+            );
+          }).toList()
+        : all;
+
     // Persist to Hive so the background worker can reschedule notifications
     // even when the Flutter engine isn't available for recomputation.
-    ref.read(eventCacheProvider).save(all);
+    ref.read(eventCacheProvider).save(scored);
 
-    return AsyncValue.data(all);
+    return AsyncValue.data(scored);
   }
 
   /// Trigger a full recomputation of upcoming events.
   Future<void> refresh() async {
-    ref.read(lunarPhasesProvider.notifier).refresh();
     ref.read(meteorShowerEventsProvider.notifier).refresh();
     ref.read(planetEventsProvider.notifier).refresh();
     ref.read(issPassesProvider.notifier).refresh();

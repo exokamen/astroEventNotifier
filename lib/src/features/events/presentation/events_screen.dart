@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../../ephemeris/presentation/moon_phase_icon.dart';
 import '../../catalog_update/application/catalog_update_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
@@ -38,6 +39,8 @@ class EventsScreen extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const MoonPhaseIcon(size: 22),
+              const SizedBox(width: 8),
               Text(
                 isToday
                     ? 'Today'
@@ -327,8 +330,6 @@ class _EventCard extends ConsumerWidget {
   Widget _categoryIcon(dynamic category) {
     final IconData icon;
     switch (category) {
-      case EventCategory.lunarPhases:
-        icon = Icons.nightlight_round;
       case EventCategory.meteorShowers:
         icon = Icons.grain;
       case EventCategory.planetRiseSet:
@@ -383,9 +384,27 @@ class _EventCard extends ConsumerWidget {
     if (event.magnitude != null) {
       extras.add('mag ${event.magnitude!.toStringAsFixed(1)}');
     }
+    if (event.observabilityScore != null) {
+      extras.add(_starsText(event.observabilityScore!.starRating));
+    }
     if (extras.isNotEmpty) {
       parts.add(extras.join(' • '));
     }
     return parts.join('\n');
   }
 }
+
+  /// Build a compact star string like "★★★½☆" from a 0.0–5.0 rating.
+  String _starsText(double rating) {
+    final buf = StringBuffer();
+    for (var i = 1; i <= 5; i++) {
+      if (rating >= i) {
+        buf.write('★');
+      } else if (rating >= i - 0.5) {
+        buf.write('⯪');
+      } else {
+        buf.write('☆');
+      }
+    }
+    return buf.toString();
+  }

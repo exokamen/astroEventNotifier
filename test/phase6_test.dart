@@ -389,7 +389,7 @@ void main() {
     test('fromJson without enabledAlertTypes defaults to all', () {
       // Simulates migration from before alert types were added.
       final json = <String, dynamic>{
-        'enabledCategories': ['lunarPhases'],
+        'enabledCategories': ['meteorShowers'],
         'minimumAltitude': 10.0,
       };
 

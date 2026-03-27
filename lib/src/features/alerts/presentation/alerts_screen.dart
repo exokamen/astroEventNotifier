@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ephemeris/presentation/moon_phase_icon.dart';
 import '../../settings/application/settings_provider.dart';
 import '../application/alerts_provider.dart';
 import '../domain/alert_type.dart';
@@ -17,7 +18,14 @@ class AlertsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(unread > 0 ? 'Alerts ($unread new)' : 'Alerts'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MoonPhaseIcon(size: 22),
+            const SizedBox(width: 8),
+            Text(unread > 0 ? 'Alerts ($unread new)' : 'Alerts'),
+          ],
+        ),
         actions: [
           if (alerts.isNotEmpty)
             PopupMenuButton<String>(
@@ -36,7 +44,7 @@ class AlertsScreen extends ConsumerWidget {
                 ),
                 const PopupMenuItem(
                   value: 'clear_all',
-                  child: Text('Clear all'),
+                  child: Text('Clear non-favorited'),
                 ),
               ],
             ),
@@ -57,8 +65,8 @@ class AlertsScreen extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear all alerts?'),
-        content: const Text('This cannot be undone.'),
+        title: const Text('Clear alerts?'),
+        content: const Text('This will remove all non-favorited alerts. Favorites are kept.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -66,7 +74,7 @@ class AlertsScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () {
-              ref.read(alertsProvider.notifier).clearAll();
+              ref.read(alertsProvider.notifier).clearNonFavorited();
               Navigator.of(ctx).pop();
             },
             child: const Text('Clear'),

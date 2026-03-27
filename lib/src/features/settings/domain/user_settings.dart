@@ -2,7 +2,6 @@ import '../../alerts/domain/alert_type.dart';
 
 /// Categories of astronomical events the user can subscribe to.
 enum EventCategory {
-  lunarPhases('Lunar Phases', 'Moon phases and key lunar events'),
   meteorShowers('Meteor Showers', 'Peak dates for meteor showers'),
   planetRiseSet('Planet Rise/Set', 'Planet rise, set, and transit times'),
   issPasses('ISS Passes', 'Visible International Space Station passes'),
@@ -10,9 +9,7 @@ enum EventCategory {
   comets('Comets', 'Bright and newly-discovered comets'),
   asteroids('Asteroids', 'Bright and near-Earth asteroids'),
   exoplanetTransits('Exoplanet Transits', 'Known exoplanet transit events'),
-  variableStars('Variable Stars', 'Predicted maxima and minima of periodic variable stars'),
-  solarFlares('Solar Flares', 'X-class solar flares and space weather'),
-  transients('Transients', 'Supernovae, GRBs, and other transient events');
+  variableStars('Variable Stars', 'Predicted maxima and minima of periodic variable stars');
 
   final String displayName;
   final String description;
@@ -61,7 +58,6 @@ class UserSettings {
 
   const UserSettings({
     this.enabledCategories = const {
-      EventCategory.lunarPhases,
       EventCategory.meteorShowers,
       EventCategory.planetRiseSet,
       EventCategory.issPasses,
@@ -151,11 +147,11 @@ class UserSettings {
     final knownCategoryNames =
         (json['_knownCategories'] as List?)?.cast<String>();
 
+    // Skip removed category names (e.g. lunarPhases).
+    final validNames = EventCategory.values.map((c) => c.name).toSet();
     final categories = categoryNames
-        .map((name) => EventCategory.values.firstWhere(
-              (c) => c.name == name,
-              orElse: () => EventCategory.lunarPhases,
-            ))
+        .where((name) => validNames.contains(name))
+        .map((name) => EventCategory.values.firstWhere((c) => c.name == name))
         .toSet();
 
     // If a category is in the current defaults but wasn't known when the user
@@ -171,7 +167,7 @@ class UserSettings {
       // Legacy settings saved before _knownCategories existed.
       // Categories that existed in the original defaults:
       const legacyNames = {
-        'lunarPhases', 'meteorShowers', 'planetRiseSet', 'issPasses',
+        'meteorShowers', 'planetRiseSet', 'issPasses',
         'eclipses', 'comets', 'asteroids',
       };
       for (final cat in defaults.enabledCategories) {

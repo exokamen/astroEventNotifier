@@ -36,18 +36,14 @@ void main() {
     test('default settings have casual categories enabled', () {
       const settings = UserSettings();
 
-      expect(settings.enabledCategories, contains(EventCategory.lunarPhases));
       expect(settings.enabledCategories, contains(EventCategory.meteorShowers));
       expect(settings.enabledCategories, contains(EventCategory.issPasses));
-      expect(
-        settings.enabledCategories,
-        isNot(contains(EventCategory.transients)),
-      );
+
     });
 
     test('fromJson / toJson round-trip', () {
       const settings = UserSettings(
-        enabledCategories: {EventCategory.lunarPhases, EventCategory.comets},
+        enabledCategories: {EventCategory.meteorShowers, EventCategory.comets},
         minimumAltitude: 15.0,
         limitingMagnitude: 8.0,
         notificationLeadMinutes: [30],
