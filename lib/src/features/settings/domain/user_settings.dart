@@ -84,8 +84,6 @@ class UserSettings {
       AlertType.gw,
       AlertType.frb,
       AlertType.supernova,
-      //AlertType.optical,
-      //AlertType.gcnOther,
       AlertType.solarFlare,
       AlertType.geomagnetic,
       AlertType.alerceSn,
@@ -211,11 +209,22 @@ class UserSettings {
       // First run / migration — enable all types by default.
       return Set.of(AlertType.values);
     }
-    return names
-        .map((n) => AlertType.values.firstWhere(
-              (t) => t.name == n,
-              //orElse: () => AlertType.gcnOther,
-            ))
-        .toSet();
+    // Resolve saved names, skipping any that no longer exist (removed types).
+    final result = <AlertType>{};
+    final knownNames = <String>{};
+    for (final n in names) {
+      knownNames.add(n);
+      final match = AlertType.values.where((t) => t.name == n);
+      if (match.isNotEmpty) {
+        result.add(match.first);
+      }
+    }
+    // Auto-enable any alert types added after the user last saved settings.
+    for (final type in const UserSettings().enabledAlertTypes) {
+      if (!knownNames.contains(type.name)) {
+        result.add(type);
+      }
+    }
+    return result;
   }
 }

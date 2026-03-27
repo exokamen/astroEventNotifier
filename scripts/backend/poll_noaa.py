@@ -148,7 +148,11 @@ def _poll_kp(last_timestamp: str) -> tuple[list[dict], str]:
         except (TypeError, ValueError):
             continue
 
-        # Report all Kp readings — client decides the threshold.
+        # Skip quiet conditions — only alert on Kp >= 3 (unsettled or above).
+        if kp < 3.0:
+            new_ts = max(new_ts, ts)
+            continue
+
         alert = {
             "source": "noaa",
             "event_type": "geomagnetic",

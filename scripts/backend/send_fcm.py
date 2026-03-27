@@ -61,8 +61,13 @@ def send_alert(alert: dict) -> None:
     # filter by type, magnitude, etc.
     data = {k: str(v) for k, v in alert.items() if v}
 
+    # Data-only message — no 'notification' block.
+    # This ensures the background handler ALWAYS fires on Android/iOS
+    # (messages with a notification block are handled by the OS when the
+    # app is backgrounded, bypassing our Hive persistence).
+    # The Flutter client shows a local notification via _showLocalNotification
+    # when the app is in the foreground.
     message = messaging.Message(
-        notification=messaging.Notification(title=title, body=body),
         data=data,
         topic=topic,
     )

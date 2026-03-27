@@ -110,9 +110,9 @@ class FcmService {
 
   /// Show a local notification for a foreground FCM message.
   void _showLocalNotification(RemoteMessage message) {
-    final notification = message.notification;
-    final title = notification?.title ?? message.data['title'] ?? 'StarGAZER Alert';
-    final body = notification?.body ?? message.data['body'] ?? 'Tap for details';
+    final data = message.data;
+    final title = data['subject'] ?? data['title'] ?? 'StarGAZER Alert';
+    final body = data['event_time'] ?? data['body'] ?? 'Tap for details';
 
     FlutterLocalNotificationsPlugin().show(
       id: message.hashCode,
@@ -151,6 +151,31 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await repo.add(alert);
     await box.close();
     debugPrint('FCM background: stored alert ${alert.id}');
+
+    // Show a local notification so the user sees something in the system tray
+    // (data-only messages don't produce a notification automatically).
+    final title = data['subject'] ?? data['title'] ?? 'StarGAZER Alert';
+    final body = data['event_time'] ?? data['body'] ?? 'Tap for details';
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      ),
+    );
+    await plugin.show(
+      id: message.hashCode,
+      title: title,
+      body: body,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'stargazer_alerts',
+          'Transient Alerts',
+          channelDescription: 'Real-time astronomical transient alerts',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+    );
   } catch (e) {
     debugPrint('FCM background handler error: $e');
   }
