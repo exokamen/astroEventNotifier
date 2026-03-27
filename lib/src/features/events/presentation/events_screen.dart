@@ -7,6 +7,7 @@ import '../../ephemeris/presentation/moon_phase_icon.dart';
 import '../../catalog_update/application/catalog_update_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
+import '../../weather/application/weather_provider.dart';
 import '../application/events_provider.dart';
 import '../application/favorite_events_provider.dart';
 import '../application/selected_date_provider.dart';
@@ -284,6 +285,14 @@ class _EventCard extends ConsumerWidget {
     final details = _buildDetails(event);
     final displayDt = useUtc ? event.dateTimeUtc : event.dateTimeUtc.toLocal();
     final isFavorite = ref.watch(favoriteEventIdsProvider).contains(event.id);
+    final forecastMap = ref.watch(hourlyForecastProvider).value ?? {};
+    final eventKey = DateTime.utc(
+      event.dateTimeUtc.year,
+      event.dateTimeUtc.month,
+      event.dateTimeUtc.day,
+      event.dateTimeUtc.hour,
+    );
+    final weatherAtEvent = forecastMap[eventKey];
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -294,6 +303,15 @@ class _EventCard extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (weatherAtEvent != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Icon(
+                  _weatherIcon(weatherAtEvent.cloudCoverPct),
+                  size: 16,
+                  color: _weatherColor(weatherAtEvent.cloudCoverPct),
+                ),
+              ),
             SizedBox(
               width: 36,
               child: IconButton(
@@ -344,6 +362,18 @@ class _EventCard extends ConsumerWidget {
         icon = Icons.star;
     }
     return CircleAvatar(child: Icon(icon, size: 18));
+  }
+
+  static IconData _weatherIcon(int cloudPct) {
+    if (cloudPct <= 25) return Icons.wb_sunny;
+    if (cloudPct <= 75) return Icons.cloud_queue;
+    return Icons.cloud;
+  }
+
+  static Color _weatherColor(int cloudPct) {
+    if (cloudPct <= 25) return Colors.amber;
+    if (cloudPct <= 75) return Colors.white54;
+    return Colors.blueGrey;
   }
 
   String _formatDateTime(DateTime dt) {

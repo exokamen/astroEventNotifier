@@ -305,7 +305,7 @@ class _WeatherSection extends StatelessWidget {
           ),
           _weatherRow(current),
         ],
-        if (atEvent != null && atEvent != current) ...[
+        if (atEvent != null && eventKey != nowKey) ...[
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
