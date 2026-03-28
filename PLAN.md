@@ -62,8 +62,9 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 ### Phase 7 — Polish & Advanced Features
 25. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
 26. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
-27. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
-28. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
+27. Add an **observability graph** showing altitude over time with event markers — plot time on the x-axis and object altitude on the y-axis for the event duration, with markers for event start, middle, and end.
+28. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
+29. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
     - Background: true black (`#000000`)
     - Primary text & icons: deep red (`#CC0000`) at full opacity
     - Secondary text: dim red (`#880000`)
@@ -73,8 +74,8 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
     - Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
     - All charts, icons, and the future sky map must respect the red-only palette
     - Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
-29. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
-30. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
+30. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
+31. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
 
 ---
 
@@ -96,3 +97,5 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 1. **`sweph` licensing** — `sweph` is AGPL-3.0. Since this project is open source, AGPL compliance is straightforward (source is public). However, AGPL is incompatible with MIT for combined works. Options: (a) dual-license the project as MIT for your own code but document the AGPL dependency clearly, or (b) license the whole project as AGPL-3.0. Alternatively, consider replacing `sweph` with pure-Dart astronomy routines in the future to stay fully MIT.
 2. **Android only** — No iOS development. This is a hobby project and iOS development requires an Apple Developer account ($99/year) plus a Mac for building. Targeting Android keeps costs at zero.
 3. **Offline-first priority** — Phases 1–3 work entirely offline after initial TLE fetch, which is a strong differentiator.
+4. **Settings toggle latency** — The event-category toggles in Settings are slow because each toggle triggers a full recomputation of the events list. Fix: make the toggle write to `UserSettings` (Hive) instantly and return to the UI immediately; the events provider should recompute in the background and show a loading spinner on the calendar if the user navigates back before it finishes.
+5. **Finder chart improvements** — (a) The finder chart should fill the entire dark pane (full width × available height) instead of being confined to a small circle. (b) Pan gesture directions are inverted on the vertical axis (dragging up pans down) — fix the sign of the vertical pan delta so dragging feels natural (sky-view convention: drag = move viewport, not move sky).

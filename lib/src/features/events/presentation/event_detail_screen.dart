@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../settings/domain/user_settings.dart';
 import '../../weather/application/weather_provider.dart';
 import '../../weather/domain/hourly_weather.dart';
+import '../application/night_profile_provider.dart';
 import '../domain/astro_event.dart';
 import '../domain/observability_score.dart';
+import 'altitude_chart.dart';
 import 'finder_chart.dart';
 
 /// Full-detail view for a single astronomical event, including a finder chart.
@@ -17,6 +19,7 @@ class EventDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final forecastMap = ref.watch(hourlyForecastProvider).value ?? {};
+    final nightProfileAsync = ref.watch(nightProfileProvider(event));
 
     return Scaffold(
       appBar: AppBar(
@@ -122,7 +125,13 @@ class EventDetailScreen extends ConsumerWidget {
             _SectionTitle('Observability'),
             _ObservabilityBreakdown(score: event.observabilityScore!),
           ],
-        ],
+          // --- Altitude profile chart ---
+          if (nightProfileAsync.hasValue &&
+              nightProfileAsync.value != null) ...[  
+            const SizedBox(height: 8),
+            const Divider(),
+            AltitudeChart(profile: nightProfileAsync.value!, event: event),
+          ],        ],
       ),
     );
   }

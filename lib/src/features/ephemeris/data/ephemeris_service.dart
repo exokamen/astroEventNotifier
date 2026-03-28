@@ -219,6 +219,37 @@ class EphemerisService {
     );
   }
 
+  /// Horizontal (alt / az) position of a fixed RA/Dec target at [dt] from
+  /// [location].  Useful for objects without a [HeavenlyBody] entry
+  /// (exoplanet host stars, variable stars, etc.).
+  HorizontalPosition horizontalPositionFromRaDec(
+    double raDeg,
+    double decDeg,
+    DateTime dt,
+    GeoLocation location,
+  ) {
+    _assertInit();
+    final jd = dateTimeToJd(dt);
+    final geoPos = GeoPosition(
+      location.longitude,
+      location.latitude,
+      location.altitude,
+    );
+    final aa = Sweph.swe_azalt(
+      jd,
+      AzAltMode.SE_EQU2HOR,
+      geoPos,
+      _atmPress,
+      _atmTemp,
+      Coordinates(raDeg, decDeg, 1.0),
+    );
+    return HorizontalPosition(
+      azimuthDeg: _toNavAz(aa.azimuth),
+      altitudeDeg: aa.trueAltitude,
+      apparentAltitudeDeg: aa.apparentAltitude,
+    );
+  }
+
   // -----------------------------------------------------------------------
   // Rise / Set / Transit (plan step 7)
   // -----------------------------------------------------------------------
