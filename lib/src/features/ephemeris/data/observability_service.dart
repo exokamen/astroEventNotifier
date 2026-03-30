@@ -5,6 +5,7 @@ import 'package:sweph/sweph.dart';
 import '../../events/domain/astro_event.dart';
 import '../../events/domain/observability_score.dart';
 import '../../location/domain/geo_location.dart';
+import '../../settings/domain/user_settings.dart';
 import 'ephemeris_service.dart';
 
 /// Computes an [ObservabilityScore] for an [AstroEvent] by evaluating
@@ -51,6 +52,10 @@ class ObservabilityService {
   // ---------------------------------------------------------------------------
 
   double _scoreMoon(AstroEvent event, DateTime dt, GeoLocation location) {
+    // Moon is the target — no proximity penalty.
+    if (event.category == EventCategory.eclipses ||
+        event.targetName?.toLowerCase() == 'moon') return 30;
+
     final moonIllum = _ephemeris.lunarIllumination(dt);
 
     // Moon below horizon → no interference regardless of illumination.

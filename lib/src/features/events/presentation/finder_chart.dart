@@ -97,9 +97,10 @@ class _FinderChartState extends ConsumerState<FinderChart> {
     }
 
     // Determine horizon Dec if event altitude is low.
+    // Use fixed target Dec so the horizon moves with the sky when panning.
     double? horizonDec;
     if (event.altitudeDeg != null && event.altitudeDeg! < 20) {
-      horizonDec = _centreDec - event.altitudeDeg!;
+      horizonDec = _targetDec - event.altitudeDeg!;
     }
 
     return GestureDetector(

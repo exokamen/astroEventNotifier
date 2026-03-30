@@ -282,7 +282,6 @@ class _EventCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final details = _buildDetails(event);
     final displayDt = useUtc ? event.dateTimeUtc : event.dateTimeUtc.toLocal();
     final isFavorite = ref.watch(favoriteEventIdsProvider).contains(event.id);
     final forecastMap = ref.watch(hourlyForecastProvider).value ?? {};
@@ -299,7 +298,7 @@ class _EventCard extends ConsumerWidget {
       child: ListTile(
         leading: _categoryIcon(event.category),
         title: Text(event.title),
-        subtitle: Text(details),
+        subtitle: _buildSubtitle(context, event),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -402,8 +401,7 @@ class _EventCard extends ConsumerWidget {
     return 'UTC$sign$h:${m.toString().padLeft(2, '0')}';
   }
 
-  String _buildDetails(AstroEvent event) {
-    final parts = <String>[event.description];
+  Widget _buildSubtitle(BuildContext context, AstroEvent event) {
     final extras = <String>[];
     if (event.altitudeDeg != null) {
       extras.add('${event.altitudeDeg!.toStringAsFixed(1)}° alt');
@@ -414,27 +412,45 @@ class _EventCard extends ConsumerWidget {
     if (event.magnitude != null) {
       extras.add('mag ${event.magnitude!.toStringAsFixed(1)}');
     }
-    if (event.observabilityScore != null) {
-      extras.add(_starsText(event.observabilityScore!.starRating));
-    }
-    if (extras.isNotEmpty) {
-      parts.add(extras.join(' • '));
-    }
-    return parts.join('\n');
+    final hasExtras = extras.isNotEmpty;
+    final hasStars = event.observabilityScore != null;
+
+    if (!hasExtras && !hasStars) return Text(event.description);
+
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(event.description, style: style),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasExtras)
+              Text(extras.join(' • '), style: style),
+            if (hasExtras && hasStars)
+              Text(' • ', style: style),
+            if (hasStars)
+              ..._starsIcons(event.observabilityScore!.starRating),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Build a list of grayscale star icons from a 0.0–5.0 rating.
+  static List<Widget> _starsIcons(double rating) {
+    return List.generate(5, (i) {
+      final pos = i + 1;
+      final IconData icon;
+      if (rating >= pos) {
+        icon = Icons.star;
+      } else if (rating >= pos - 0.5) {
+        icon = Icons.star_half;
+      } else {
+        icon = Icons.star_border;
+      }
+      return Icon(icon, size: 14, color: Colors.white70);
+    });
   }
 }
-
-  /// Build a compact star string like "★★★½☆" from a 0.0–5.0 rating.
-  String _starsText(double rating) {
-    final buf = StringBuffer();
-    for (var i = 1; i <= 5; i++) {
-      if (rating >= i) {
-        buf.write('★');
-      } else if (rating >= i - 0.5) {
-        buf.write('⯪');
-      } else {
-        buf.write('☆');
-      }
-    }
-    return buf.toString();
-  }

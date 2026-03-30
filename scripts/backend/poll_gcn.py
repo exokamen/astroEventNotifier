@@ -289,12 +289,21 @@ def poll_gcn() -> list[dict]:
         return []
 
     group_id = os.environ.get("GCN_GROUP_ID", "stargazer-poller")
+
+    # Track rebalance events for operational visibility.
+    def _on_assign(consumer_obj, partitions):
+        logger.info("Rebalance: assigned %d partition(s)", len(partitions))
+
+    def _on_revoke(consumer_obj, partitions):
+        logger.debug("Rebalance: revoked %d partition(s)", len(partitions))
+
     consumer = Consumer(
         client_id=client_id,
         client_secret=client_secret,
         config={
             "group.id": group_id,
-            "auto.offset.reset": "latest",
+            # "earliest" so we pick up backlog when offsets expire.
+            "auto.offset.reset": "earliest",
             "enable.auto.commit": "false",
             "broker.address.family": "v4",
         },
@@ -317,6 +326,13 @@ def poll_gcn() -> list[dict]:
         classic_topics = [
             t for t in _CLASSIC_TEXT_GRB_TOPICS if t in meta.topics
         ]
+        missing_classic = [
+            t for t in _CLASSIC_TEXT_GRB_TOPICS if t not in meta.topics
+        ]
+        if missing_classic:
+            logger.warning(
+                "Classic topics NOT on broker: %s", ", ".join(missing_classic)
+            )
 
         # Add circulars topic
         circulars = [_CIRCULARS_TOPIC] if _CIRCULARS_TOPIC in meta.topics else []
@@ -330,57 +346,76 @@ def poll_gcn() -> list[dict]:
             "Subscribing to %d GCN topic(s) (%d notices, %d classic, %d circulars)",
             len(all_topics), len(notice_topics), len(classic_topics), len(circulars),
         )
-        consumer.subscribe(all_topics)
+        consumer.subscribe(
+            all_topics,
+            on_assign=_on_assign,
+            on_revoke=_on_revoke,
+        )
 
         alerts: list[dict] = []
         empty_polls = 0
+        poll_round = 0
         # Track per-type counts so one noisy topic can't exhaust the budget.
         type_counts: dict[str, int] = {}
 
         while empty_polls < _MAX_EMPTY_POLLS and len(alerts) < _MAX_ALERTS_TOTAL:
+            poll_round += 1
             msgs = consumer.consume(
                 num_messages=50, timeout=_CONSUME_TIMEOUT
             )
             if not msgs:
                 empty_polls += 1
+                logger.debug(
+                    "Poll #%d: empty (%d/%d)",
+                    poll_round, empty_polls, _MAX_EMPTY_POLLS,
+                )
                 continue
             empty_polls = 0
+            logger.debug(
+                "Poll #%d: received %d message(s)", poll_round, len(msgs),
+            )
             for msg in msgs:
                 if msg.error():
                     logger.warning("Kafka error: %s", msg.error())
                     continue
+                topic = msg.topic()
                 try:
-                    alert = _parse_notice(msg.topic(), msg.value())
+                    alert = _parse_notice(topic, msg.value())
                 except Exception:
                     logger.warning(
-                        "Skipping unparseable message on %s", msg.topic(),
+                        "Skipping unparseable message on %s", topic,
                         exc_info=True,
                     )
                     continue
-                if alert:
-                    etype = alert["event_type"]
-                    if type_counts.get(etype, 0) >= _MAX_ALERTS_PER_TYPE:
-                        logger.debug(
-                            "Skipping %s (type cap reached: %d/%d)",
-                            etype,
-                            type_counts[etype],
-                            _MAX_ALERTS_PER_TYPE,
-                        )
-                        continue  # skip — this type has hit its cap
-                    type_counts[etype] = type_counts.get(etype, 0) + 1
-                    alerts.append(alert)
-                    logger.info(
-                        "GCN [%s] (%d/%d) [total %d/%d] %s",
+                if not alert:
+                    continue
+                etype = alert["event_type"]
+                if type_counts.get(etype, 0) >= _MAX_ALERTS_PER_TYPE:
+                    logger.debug(
+                        "Skipping %s (type cap reached: %d/%d)",
                         etype,
                         type_counts[etype],
                         _MAX_ALERTS_PER_TYPE,
-                        len(alerts),
-                        _MAX_ALERTS_TOTAL,
-                        alert["subject"],
                     )
+                    continue  # skip — this type has hit its cap
+                type_counts[etype] = type_counts.get(etype, 0) + 1
+                alerts.append(alert)
+                logger.info(
+                    "GCN [%s] (%d/%d) [total %d/%d] %s",
+                    etype,
+                    type_counts[etype],
+                    _MAX_ALERTS_PER_TYPE,
+                    len(alerts),
+                    _MAX_ALERTS_TOTAL,
+                    alert["subject"],
+                )
+
+        # Always commit offsets to prevent expiry, even when no alerts
+        # are produced.  This avoids re-consuming the entire backlog
+        # on the next run.
+        consumer.commit()
 
         if alerts:
-            consumer.commit()
             logger.info(
                 "Consumed %d new GCN notice(s): %s",
                 len(alerts),
