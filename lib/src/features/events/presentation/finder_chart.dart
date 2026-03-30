@@ -118,7 +118,9 @@ class _FinderChartState extends ConsumerState<FinderChart> {
           if (details.pointerCount == 1) {
             final sensitivity = _fov / 300.0;
             _panRa += details.focalPointDelta.dx * sensitivity;
-            _panDec -= details.focalPointDelta.dy * sensitivity;
+            // Positive dy = drag down → viewport should pan down → center Dec
+            // decreases, so content moves down.  Invert so 'drag up = pan up'.
+            _panDec += details.focalPointDelta.dy * sensitivity;
           }
         });
       },

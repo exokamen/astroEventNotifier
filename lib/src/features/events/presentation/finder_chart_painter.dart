@@ -54,7 +54,7 @@ class FinderChartPainter extends CustomPainter {
     final cosDRa = math.cos(dRa);
 
     final cosC = sinDec0 * sinDec + cosDec0 * cosDec * cosDRa;
-    if (cosC < 0) return null;
+    if (cosC < 0) return null; // back hemisphere — never visible
 
     final k = 2.0 / (1.0 + cosC);
     final x = -k * cosDec * math.sin(dRa);
@@ -62,11 +62,9 @@ class FinderChartPainter extends CustomPainter {
 
     final halfFovRad = _deg2rad(fovDeg / 2.0);
     final scale = 2.0 * math.tan(halfFovRad / 2.0);
-    final nx = x / scale;
-    final ny = y / scale;
-
-    if (nx * nx + ny * ny > 1.0) return null;
-    return Offset(nx, -ny);
+    // No circle clamp — let the widget's ClipRRect handle canvas bounds,
+    // allowing the chart to fill the full rectangular pane.
+    return Offset(x / scale, -(y / scale));
   }
 
   /// Like [_project] but does not discard points outside the FOV circle.
@@ -104,16 +102,6 @@ class FinderChartPainter extends CustomPainter {
 
     // --- Background ---
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
-
-    // --- Chart circle ---
-    canvas.drawCircle(
-      Offset(cx, cy),
-      radius,
-      Paint()
-        ..color = Colors.white24
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
 
     // --- Coordinate grid ---
     _drawGrid(canvas, cx, cy, radius);
@@ -320,11 +308,10 @@ class FinderChartPainter extends CustomPainter {
       fontWeight: FontWeight.w500,
     );
 
-    // Clip constellation lines to the chart circle so segments that
-    // extend beyond the FOV are properly trimmed rather than hidden.
+    // Clip to the full canvas rectangle (parent ClipRRect provides the
+    // rounded-corner shape; this guards against sub-pixel overdraw).
     canvas.save();
-    canvas.clipPath(
-        Path()..addOval(Rect.fromCircle(center: Offset(cx, cy), radius: radius)));
+    canvas.clipRect(Rect.fromLTWH(0, 0, cx * 2, cy * 2));
 
     for (final con in constellations) {
       double sumX = 0, sumY = 0;
@@ -378,9 +365,9 @@ class FinderChartPainter extends CustomPainter {
 
   void _drawNorthArrow(
       Canvas canvas, double cx, double cy, double radius) {
-    // Draw in top-left corner of the chart.
-    final arrowX = cx - radius + 20;
-    final arrowY = cy - radius + 20;
+    // Draw in the top-left corner of the canvas.
+    const arrowX = 24.0;
+    const arrowY = 28.0;
     const arrowLen = 22.0;
 
     final paint = Paint()
@@ -448,9 +435,9 @@ class FinderChartPainter extends CustomPainter {
     final frac = scaleDeg / fovDeg; // fraction of diameter
     final barLen = frac * 2 * radius;
 
-    // Position in bottom-right.
-    final barY = cy + radius - 12;
-    final barX2 = cx + radius - 12;
+    // Position in bottom-right corner of the full canvas.
+    final barY = cy * 2 - 16;
+    final barX2 = cx * 2 - 16;
     final barX1 = barX2 - barLen;
 
     final paint = Paint()

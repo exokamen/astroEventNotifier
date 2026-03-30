@@ -7,95 +7,131 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 ---
 
 ### Phase 1 — Project Scaffold & Core Infrastructure
-1. Initialize Flutter project with `flutter create` (Android only), add core dependencies: `flutter_riverpod`, `go_router`, `flutter_local_notifications`, `sweph`, `sgp4_sdp4`, `geolocator`, `dio`, `hive` (local storage).
-2. Set up **feature-first folder structure** under `lib/src/features/` with features: `location`, `ephemeris`, `events`, `notifications`, `settings` — each containing `data/`, `domain/`, `application/`, and `presentation/` layers.
-3. Implement the **location feature** — GPS permission flow, user location provider (Riverpod), manual location override.
-4. Implement the **settings feature** — notification preferences model, event category toggles, magnitude thresholds, persisted via Hive.
+
+1.  Initialize Flutter project with `flutter create` (Android only), add core dependencies: `flutter_riverpod`, `go_router`, `flutter_local_notifications`, `sweph`, `sgp4_sdp4`, `geolocator`, `dio`, `hive` (local storage).
+2.  Set up **feature-first folder structure** under `lib/src/features/` with features: `location`, `ephemeris`, `events`, `notifications`, `settings` — each containing `data/`, `domain/`, `application/`, and `presentation/` layers.
+3.  Implement the **location feature** — GPS permission flow, user location provider (Riverpod), manual location override.
+4.  Implement the **settings feature** — notification preferences model, event category toggles, magnitude thresholds, persisted via Hive.
 
 ### Phase 2 — Deterministic Events (Local Computation, No Backend)
-5. Wrap `sweph` in an **ephemeris service** (`features/ephemeris/data/`) that initialises Swiss Ephemeris with bundled data files and exposes clean Dart methods for: Sun/Moon/planet positions, rise/set/transit times, and lunar phase computation.
-6. Implement **lunar phases & meteor showers** as the first two event types — lunar phases computed locally via `sweph`, meteor shower peaks from a bundled static JSON calendar (sourced from IMO). These are the simplest events: no network, no real-time data.
-7. Implement **planet rise/set/transit** events using iterative root-finding on altitude computed via `sweph`, filtered by the user's location and time window.
-8. Implement **ISS pass predictions** — fetch TLEs from CelesTrak (simple HTTP GET, no auth), propagate orbits with `sgp4_sdp4`, compute visible passes (altitude + sunlit check) for the user's location.
-9. Implement **eclipse predictions** — compute solar/lunar eclipses via `sweph` (search for eclipse events in a date range), determine local visibility using the user's coordinates.
-10. Build the **event timeline UI** — a scrollable list of upcoming events sorted chronologically, with category icons, observability indicators (altitude, direction), and countdown timers.
+
+5.  Wrap `sweph` in an **ephemeris service** (`features/ephemeris/data/`) that initialises Swiss Ephemeris with bundled data files and exposes clean Dart methods for: Sun/Moon/planet positions, rise/set/transit times, and lunar phase computation.
+6.  Implement **lunar phases & meteor showers** as the first two event types — lunar phases computed locally via `sweph`, meteor shower peaks from a bundled static JSON calendar (sourced from IMO). These are the simplest events: no network, no real-time data.
+7.  Implement **planet rise/set/transit** events using iterative root-finding on altitude computed via `sweph`, filtered by the user's location and time window.
+8.  Implement **ISS pass predictions** — fetch TLEs from CelesTrak (simple HTTP GET, no auth), propagate orbits with `sgp4_sdp4`, compute visible passes (altitude + sunlit check) for the user's location.
+9.  Implement **eclipse predictions** — compute solar/lunar eclipses via `sweph` (search for eclipse events in a date range), determine local visibility using the user's coordinates.
+10.  Build the **event timeline UI** — a scrollable list of upcoming events sorted chronologically, with category icons, observability indicators (altitude, direction), and countdown timers.
 
 ### Phase 3 — Notifications & Background Scheduling
-11. Implement **notification scheduling service** (`features/notifications/`) using `flutter_local_notifications` with timezone-aware scheduling — when the event list updates, schedule/cancel notifications based on user preferences (e.g., 1 hour before, 15 min before).
-12. Add **background refresh** via `workmanager` — periodically recompute upcoming events and reschedule notifications, even when the app is closed. Handle ISS TLE refresh (every ~12 hours).
+
+11.  Implement **notification scheduling service** (`features/notifications/`) using `flutter_local_notifications` with timezone-aware scheduling — when the event list updates, schedule/cancel notifications based on user preferences (e.g., 1 hour before, 15 min before).
+12.  Add **background refresh** via `workmanager` — periodically recompute upcoming events and reschedule notifications, even when the app is closed. Handle ISS TLE refresh (every ~12 hours).
 
 ### Phase 4 — Semi-Dynamic Catalog Events
-13. Add **comet & bright asteroid tracking** — ~~fetch orbital elements from MPC JSON endpoint (daily background refresh via `workmanager`),~~ compute positions and observability with `sweph`, surface new/bright objects as events. ✅ **Done** — bundled catalog of 4 bright asteroids (Ceres, Pallas, Juno, Vesta via `seas_18.se1`) and 7 notable comets (Halley, Encke, Giacobini-Zinner, Wirtanen, 67P, Pons-Brooks, Tsuchinshan-ATLAS) with full Keplerian orbit solver. Online catalog refresh deferred to Phase 5.
-    - Also added **Uranus & Neptune** to tracked planets. ✅
-14. Add **known exoplanet transits** — query NASA Exoplanet Archive TAP API for systems with known transit parameters, compute next transit mid-times visible from the user's location, targeted at amateur observers with larger scopes.
-15. Add **variable star maxima** — predict brightness peaks for RR Lyrae, Cepheids, and other bright periodic variables from a bundled/fetched catalog of epochs + periods.
+
+13.  Add **comet & bright asteroid tracking** — fetch orbital elements from MPC JSON endpoint (daily background refresh via `workmanager`), compute positions and observability with `sweph`, surface new/bright objects as events. ✅ **Done** — bundled catalog of 4 bright asteroids (Ceres, Pallas, Juno, Vesta via `seas_18.se1`) and 7 notable comets (Halley, Encke, Giacobini-Zinner, Wirtanen, 67P, Pons-Brooks, Tsuchinshan-ATLAS) with full Keplerian orbit solver. Online catalog refresh deferred to Phase 5.
+     -   Also added **Uranus & Neptune** to tracked planets. ✅
+14.  Add **known exoplanet transits** — query NASA Exoplanet Archive TAP API for systems with known transit parameters, compute next transit mid-times visible from the user's location, targeted at amateur observers with larger scopes.
+15.  Add **variable star maxima** — predict brightness peaks for RR Lyrae, Cepheids, and other bright periodic variables from a bundled/fetched catalog of epochs + periods.
 
 ### Phase 5 — Online Catalog Updates
-16. **WiFi-only auto-update (default)** — On app launch / background refresh, fetch updated catalogs (MPC orbital elements, new comets, ISS TLE, etc.) silently over WiFi. No user interaction needed.
-17. **"Allow mobile data" toggle** — Off by default in Settings. When enabled, updates proceed on any connection, subject to the size guard below.
-18. **Large-download prompt** — If a pending update exceeds a configurable threshold (default ~10 MB), show a dialog on app open:
-    > *"A 12 MB catalog update is available. Download over mobile data?"*
-    > **[Not Now]** · **[Download]**
 
-    Applies only when on mobile data. WiFi downloads always proceed silently.
-19. **"Last updated" indicator** — Display the timestamp of the last successful catalog sync in Settings, so the user knows how fresh their data is.
-20. **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
+16.  **WiFi-only auto-update (default)** — On app launch / background refresh, fetch updated catalogs (MPC orbital elements, new comets, ISS TLE, etc.) silently over WiFi. No user interaction needed.
+     
+17.  **"Allow mobile data" toggle** — Off by default in Settings. When enabled, updates proceed on any connection, subject to the size guard below.
+     
+18.  **Large-download prompt** — If a pending update exceeds a configurable threshold (default ~10 MB), show a dialog on app open:
+     
+     > *"A 12 MB catalog update is available. Download over mobile data?"***[Not Now]** · **[Download]**
+     
+     Applies only when on mobile data. WiFi downloads always proceed silently.
+     
+19.  **"Last updated" indicator** — Display the timestamp of the last successful catalog sync in Settings, so the user knows how fresh their data is.
+     
+20.  **Graceful staleness** — If updates fail (no connectivity, server down), the app continues with the bundled/cached catalog. Show a subtle banner: *"Catalog data is X days old."*
+     
 
 ### Phase 6 — Real-Time Transients (Backend Required)
-21. Build a **GitHub Actions polling backend** (`scripts/backend/`) that runs every 5 minutes (two cycles per run for ~2.5 min effective latency), consuming GCN Notices (via `gcn-kafka`), polling TNS, and NOAA SWPC for new transient events. State is persisted in a private GitHub Gist (GCN offsets are managed by Kafka consumer groups). **No pre-filtering** — all events are classified by type and forwarded via FCM topic messages. The backend is 100% free on public repos.
-    - **GCN event types** (user toggles each independently): Gamma-Ray Bursts, Gravitational Waves, Neutrinos, X-ray Transients, Fast Radio Bursts, Supernovae, Optical Transients, Other.
-    - **TNS** (optional, requires free bot API key): newly classified transients.
-    - **NOAA SWPC**: solar flares (all classes) and geomagnetic storms (Kp index).
-22. Integrate **Firebase Cloud Messaging** in the app — subscribe to per-type FCM topics (`astro_gcn_grb`, `astro_gcn_gw`, etc.) based on user settings. Display alerts in a dedicated "Alerts" feed and compute whether the source is above the user's horizon.
-    - User can **enable/disable each GCN event type** individually (all-on / all-off supported).
-    - User sets a **magnitude threshold** — the app filters incoming alerts client-side.
-23. **Testing & validation** for Phase 6:
-    - **Unit tests**: `TransientAlert.fromFcmData()` with GCN / NOAA / TNS payloads, `AlertType.fromEventType()` mapping, `AlertRepository` add/dedup/markRead/cap, `UserSettings` round-trip with `enabledAlertTypes` / `alertMagnitudeThreshold`, magnitude-filter logic.
-    - **Backend integration** (local Python): `python poll_all.py --once` without FCM credentials logs "would send" for each alert — verifies polling + classification.
-    - **FCM end-to-end** (device): Create Firebase project, register Android app, download `google-services.json`, send test topic message from Firebase Console, verify alert appears in Alerts tab.
-    - **Topic subscription verification**: Toggle types on/off in Settings, confirm subscribe/unsubscribe in logcat, verify persistence across restarts.
-    - **Edge cases**: 500+ alert cap trimming, first-launch default settings migration, background notification tap opens alert, graceful degradation without `google-services.json`.
-24. Add **solar flare / space weather alerts** — NOAA SWPC data is polled by the same GitHub Actions backend. Solar flare class and Kp index are included in FCM payloads for client-side filtering.
+
+21.  Build a **GitHub Actions polling backend** (`scripts/backend/`) that runs every 5 minutes (two cycles per run for ~2.5 min effective latency), consuming GCN Notices (via `gcn-kafka`), polling TNS, and NOAA SWPC for new transient events. State is persisted in a private GitHub Gist (GCN offsets are managed by Kafka consumer groups). **No pre-filtering** — all events are classified by type and forwarded via FCM topic messages. The backend is 100% free on public repos.
+     -   **GCN event types** (user toggles each independently): Gamma-Ray Bursts, Gravitational Waves, Neutrinos, X-ray Transients, Fast Radio Bursts, Supernovae, Optical Transients, Other.
+     -   **TNS** (optional, requires free bot API key): newly classified transients.
+     -   **NOAA SWPC**: solar flares (all classes) and geomagnetic storms (Kp index).
+22.  Integrate **Firebase Cloud Messaging** in the app — subscribe to per-type FCM topics (`astro_gcn_grb`, `astro_gcn_gw`, etc.) based on user settings. Display alerts in a dedicated "Alerts" feed and compute whether the source is above the user's horizon.
+     -   User can **enable/disable each GCN event type** individually (all-on / all-off supported).
+     -   User sets a **magnitude threshold** — the app filters incoming alerts client-side.
+23.  **Testing & validation** for Phase 6:
+     -   **Unit tests**: `TransientAlert.fromFcmData()` with GCN / NOAA / TNS payloads, `AlertType.fromEventType()` mapping, `AlertRepository` add/dedup/markRead/cap, `UserSettings` round-trip with `enabledAlertTypes` / `alertMagnitudeThreshold`, magnitude-filter logic.
+     -   **Backend integration** (local Python): `python poll_all.py --once` without FCM credentials logs "would send" for each alert — verifies polling + classification.
+     -   **FCM end-to-end** (device): Create Firebase project, register Android app, download `google-services.json`, send test topic message from Firebase Console, verify alert appears in Alerts tab.
+     -   **Topic subscription verification**: Toggle types on/off in Settings, confirm subscribe/unsubscribe in logcat, verify persistence across restarts.
+     -   **Edge cases**: 500+ alert cap trimming, first-launch default settings migration, background notification tap opens alert, graceful degradation without `google-services.json`.
+24.  Add **solar flare / space weather alerts** — NOAA SWPC data is polled by the same GitHub Actions backend. Solar flare class and Kp index are included in FCM payloads for client-side filtering.
 
 > **TODO**: TNS account (wis-tns.org) is awaiting moderator approval. Once approved, add `TNS_API_KEY`, `TNS_BOT_ID`, and `TNS_BOT_NAME` to the GitHub Actions secrets.
 
 ### Phase 7 — Polish & Advanced Features
-25. Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
-26. Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
-27. Add an **observability graph** showing altitude over time with event markers — plot time on the x-axis and object altitude on the y-axis for the event duration, with markers for event start, middle, and end.
-28. Add **user experience tiers** — "Casual" mode (Moon, meteor showers, ISS, eclipses only) vs "Advanced" mode (exoplanet transits, comets, transient alerts) controlled from settings.
-29. Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
-    - Background: true black (`#000000`)
-    - Primary text & icons: deep red (`#CC0000`) at full opacity
-    - Secondary text: dim red (`#880000`)
-    - Cards/surfaces: very dark gray (`#0A0A0A`) with subtle dark-red borders
-    - Accent/interactive elements: muted red (`#AA0000`)
-    - No white, blue, or bright colors anywhere — including splash effects, scrollbars, and the system navigation bar
-    - Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
-    - All charts, icons, and the future sky map must respect the red-only palette
-    - Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
-30. **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
-31. **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
+
+25.  ✅ Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
+26.  ✅ Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
+27.  ✅ Add an **observability graph** showing altitude over time with event markers — plot time on the x-axis and object altitude on the y-axis for the event duration, with markers for event start, middle, and end. **ENHANCED**: Added RA/Dec fallback so all events with known coordinates (exoplanets, variable stars, comets, asteroids) get the graph; added airmass mode toggle on the chart (Y-axis inverted, 1.0–2.5 range); replaced "Object" label with "Target" throughout.
+28. Add crashlytics with Firebase to the app. 
+29.  Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
+     -   Background: true black (`#000000`)
+     -   Primary text & icons: deep red (`#CC0000`) at full opacity
+     -   Secondary text: dim red (`#880000`)
+     -   Cards/surfaces: very dark gray (`#0A0A0A`) with subtle dark-red borders
+     -   Accent/interactive elements: muted red (`#AA0000`)
+     -   No white, blue, or bright colors anywhere — including splash effects, scrollbars, and the system navigation bar
+     -   Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
+     -   All charts, icons, and the future sky map must respect the red-only palette
+     -   Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
+30.  **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
+31.  **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
+32.  **Custom Targets & Events** — Allow users to create and add their own observation targets, comets, or events to the calendar via a user-friendly dialog. Triggered from a "+" FAB button in the bottom-right corner . Features: manual RA/Dec entry, optional name/description, event type selection, date/time scheduling, and persistence via Hive. Custom entries appear alongside built-in events in the calendar view. Optionally, name lookup via SIMBAD. 
 
 ---
 
 ### Completion Status
 
-| Phase | Status |
-|-------|--------|
-| Phase 1 — Scaffold & Core | ✅ Complete |
-| Phase 2 — Deterministic Events | ✅ Complete |
-| Phase 3 — Notifications & Background | ✅ Complete |
-| Phase 4 — Semi-Dynamic Catalog | ✅ Complete (comets ✅, asteroids ✅, exoplanets ✅, variable stars ✅) |
-| Phase 5 — Online Catalog Updates | ✅ Complete |
-| Phase 6 — Real-Time Transients | ✅ Complete |
-| Phase 7 — Polish & Advanced | ⬜ Not started |
+Phase
+
+Status
+
+Phase 1 — Scaffold & Core
+
+✅ Complete
+
+Phase 2 — Deterministic Events
+
+✅ Complete
+
+Phase 3 — Notifications & Background
+
+✅ Complete
+
+Phase 4 — Semi-Dynamic Catalog
+
+✅ Complete (comets ✅, asteroids ✅, exoplanets ✅, variable stars ✅)
+
+Phase 5 — Online Catalog Updates
+
+✅ Complete
+
+Phase 6 — Real-Time Transients
+
+✅ Complete
+
+Phase 7 — Polish & Advanced
+
+⬜ Not started
 
 ---
 
 ### Further Considerations
-1. **`sweph` licensing** — `sweph` is AGPL-3.0. Since this project is open source, AGPL compliance is straightforward (source is public). However, AGPL is incompatible with MIT for combined works. Options: (a) dual-license the project as MIT for your own code but document the AGPL dependency clearly, or (b) license the whole project as AGPL-3.0. Alternatively, consider replacing `sweph` with pure-Dart astronomy routines in the future to stay fully MIT.
-2. **Android only** — No iOS development. This is a hobby project and iOS development requires an Apple Developer account ($99/year) plus a Mac for building. Targeting Android keeps costs at zero.
-3. **Offline-first priority** — Phases 1–3 work entirely offline after initial TLE fetch, which is a strong differentiator.
-4. **Settings toggle latency** — The event-category toggles in Settings are slow because each toggle triggers a full recomputation of the events list. Fix: make the toggle write to `UserSettings` (Hive) instantly and return to the UI immediately; the events provider should recompute in the background and show a loading spinner on the calendar if the user navigates back before it finishes.
-5. **Finder chart improvements** — (a) The finder chart should fill the entire dark pane (full width × available height) instead of being confined to a small circle. (b) Pan gesture directions are inverted on the vertical axis (dragging up pans down) — fix the sign of the vertical pan delta so dragging feels natural (sky-view convention: drag = move viewport, not move sky).
+
+1.  **`sweph` licensing** — `sweph` is AGPL-3.0. Since this project is open source, AGPL compliance is straightforward (source is public). However, AGPL is incompatible with MIT for combined works. Options: (a) dual-license the project as MIT for your own code but document the AGPL dependency clearly, or (b) license the whole project as AGPL-3.0. Alternatively, consider replacing `sweph` with pure-Dart astronomy routines in the future to stay fully MIT.
+2.  **Android only** — No iOS development. This is a hobby project and iOS development requires an Apple Developer account ($99/year) plus a Mac for building. Targeting Android keeps costs at zero.
+3.  **Offline-first priority** — Phases 1–3 work entirely offline after initial TLE fetch, which is a strong differentiator.
+4.  **Settings toggle latency** — The event-category toggles in Settings are slow because each toggle triggers a full recomputation of the events list. Fix: make the toggle write to `UserSettings` (Hive) instantly and return to the UI immediately; the events provider should recompute in the background and show a loading spinner on the calendar if the user navigates back before it finishes.
+5.  ✅ **Finder chart improvements** — (a) The finder chart now fills the entire dark pane (full width × available height) instead of being confined to a small circle. (b) Pan gesture directions fixed: dragging up now properly pans north (sky-view convention).

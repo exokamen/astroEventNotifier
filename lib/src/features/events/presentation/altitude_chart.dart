@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -6,13 +8,27 @@ import '../domain/astro_event.dart';
 import '../domain/night_profile.dart';
 
 /// Renders an altitude-over-time chart for the surrounding night, showing the
-/// target object curve, Moon curve, sunset/sunrise lines, twilight shading,
-/// and event start/mid/end markers.
-class AltitudeChart extends StatelessWidget {
+/// target curve, Moon curve, sunset/sunrise lines, twilight shading, and event
+/// markers.  A toggle switches between altitude (°) and airmass (inverted Y)
+/// views.
+class AltitudeChart extends StatefulWidget {
   final NightProfile profile;
   final AstroEvent event;
 
   const AltitudeChart({super.key, required this.profile, required this.event});
+
+  @override
+  State<AltitudeChart> createState() => _AltitudeChartState();
+}
+
+class _AltitudeChartState extends State<AltitudeChart> {
+  bool _showAirmass = false;
+
+  // Airmass cap — objects at lower altitude are clamped to this value.
+  static const double _maxAirmass = 2.5;
+
+  NightProfile get profile => widget.profile;
+  AstroEvent get event => widget.event;
 
   @override
   Widget build(BuildContext context) {
@@ -21,44 +37,10 @@ class AltitudeChart extends StatelessWidget {
 
     // X-axis: minutes since window start.
     final t0 = pts.first.timeUtc;
-    double minutesSince(DateTime dt) =>
-        dt.difference(t0).inSeconds / 60.0;
-
+    double minutesSince(DateTime dt) => dt.difference(t0).inSeconds / 60.0;
     final maxX = minutesSince(pts.last.timeUtc);
 
-    // Y-axis: clamp to sensible range.
-    double minAlt = 0;
-    double maxAlt = 90;
-    for (final p in pts) {
-      if (p.altitudeDeg < minAlt) minAlt = p.altitudeDeg;
-      if (p.altitudeDeg > maxAlt) maxAlt = p.altitudeDeg;
-    }
-    for (final p in profile.moonPoints) {
-      if (p.altitudeDeg > maxAlt) maxAlt = p.altitudeDeg;
-    }
-    // Round to nice bounds.
-    minAlt = (minAlt / 10).floor() * 10.0;
-    maxAlt = ((maxAlt / 10).ceil() * 10.0).clamp(30, 90);
-
-    // --- Build line data ---
-    final objectSpots = pts
-        .map((p) => FlSpot(minutesSince(p.timeUtc), p.altitudeDeg))
-        .toList();
-
-    final moonSpots = profile.moonPoints
-        .map((p) => FlSpot(minutesSince(p.timeUtc), p.altitudeDeg))
-        .toList();
-
-    // --- Twilight shading via rangeAnnotations ---
-    // We'll shade vertical bands based on Sun altitude from sunPoints.
-    final rangeAnnotations = _twilightAnnotations(t0, minAlt, maxAlt);
-
-    // --- Vertical lines for sunset / sunrise ---
-    final sunsetX = minutesSince(profile.sunset);
-    final sunriseX = minutesSince(profile.sunrise);
-
-    // --- Event marker dots ---
-    // Determine if this is a point event (single time) or a duration.
+    // --- Event marker detection ---
     final isPointEvent = profile.eventStartIdx == profile.eventMidIdx &&
         profile.eventMidIdx == profile.eventEndIdx;
 
@@ -72,201 +54,91 @@ class AltitudeChart extends StatelessWidget {
         profile.eventEndIdx: Colors.redAccent,
     };
 
+    // --- Shared x-axis features ---
+    final sunsetX = minutesSince(profile.sunset);
+    final sunriseX = minutesSince(profile.sunrise);
+    final rangeAnnotations = _twilightAnnotations(t0);
+    final extraLines = ExtraLinesData(
+      verticalLines: [
+        VerticalLine(
+          x: sunsetX,
+          color: Colors.orange.withAlpha(120),
+          strokeWidth: 1,
+          dashArray: [4, 4],
+          label: VerticalLineLabel(
+            show: true,
+            alignment: Alignment.topRight,
+            style: const TextStyle(color: Colors.orange, fontSize: 9),
+            labelResolver: (_) => 'Sunset',
+          ),
+        ),
+        VerticalLine(
+          x: sunriseX,
+          color: Colors.orange.withAlpha(120),
+          strokeWidth: 1,
+          dashArray: [4, 4],
+          label: VerticalLineLabel(
+            show: true,
+            alignment: Alignment.topLeft,
+            style: const TextStyle(color: Colors.orange, fontSize: 9),
+            labelResolver: (_) => 'Sunrise',
+          ),
+        ),
+        ..._eventVerticalLines(minutesSince, markerIndices, isPointEvent),
+      ],
+    );
+
+    final chartData = _showAirmass
+        ? _buildAirmassData(
+            t0, minutesSince, maxX, rangeAnnotations, extraLines)
+        : _buildAltitudeData(
+            t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Header row with mode toggle
         Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),
-          child: Text(
-            'Altitude Profile',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+          child: Row(
+            children: [
+              Text(
+                _showAirmass ? 'Airmass Profile' : 'Altitude Profile',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(color: Colors.white70),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => setState(() => _showAirmass = !_showAirmass),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.white10,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Text(
+                    _showAirmass ? 'Show altitude' : 'Show airmass',
+                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         SizedBox(
           height: 260,
-          child: LineChart(
-            LineChartData(
-              minX: 0,
-              maxX: maxX,
-              minY: minAlt,
-              maxY: maxAlt,
-              clipData: const FlClipData.all(),
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: 15,
-                getDrawingHorizontalLine: (value) {
-                  if (value == 0) {
-                    return const FlLine(
-                      color: Colors.white38,
-                      strokeWidth: 1.5,
-                      dashArray: [4, 4],
-                    );
-                  }
-                  return FlLine(
-                    color: Colors.white10,
-                    strokeWidth: 0.5,
-                  );
-                },
-              ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(),
-                rightTitles: const AxisTitles(),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 36,
-                    interval: 15,
-                    getTitlesWidget: (value, meta) {
-                      return Text(
-                        '${value.toInt()}°',
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 10,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 24,
-                    interval: _xLabelInterval(maxX),
-                    getTitlesWidget: (value, meta) {
-                      final dt = t0.add(
-                        Duration(seconds: (value * 60).round()),
-                      );
-                      final local = dt.toLocal();
-                      final hh = local.hour.toString().padLeft(2, '0');
-                      final mm = local.minute.toString().padLeft(2, '0');
-                      return Text(
-                        '$hh:$mm',
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 10,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              rangeAnnotations: rangeAnnotations,
-              extraLinesData: ExtraLinesData(
-                verticalLines: [
-                  VerticalLine(
-                    x: sunsetX,
-                    color: Colors.orange.withAlpha(120),
-                    strokeWidth: 1,
-                    dashArray: [4, 4],
-                    label: VerticalLineLabel(
-                      show: true,
-                      alignment: Alignment.topRight,
-                      style: const TextStyle(
-                        color: Colors.orange,
-                        fontSize: 9,
-                      ),
-                      labelResolver: (_) => 'Sunset',
-                    ),
-                  ),
-                  VerticalLine(
-                    x: sunriseX,
-                    color: Colors.orange.withAlpha(120),
-                    strokeWidth: 1,
-                    dashArray: [4, 4],
-                    label: VerticalLineLabel(
-                      show: true,
-                      alignment: Alignment.topLeft,
-                      style: const TextStyle(
-                        color: Colors.orange,
-                        fontSize: 9,
-                      ),
-                      labelResolver: (_) => 'Sunrise',
-                    ),
-                  ),
-                  // Event time markers on x-axis.
-                  ..._eventVerticalLines(
-                      minutesSince, markerIndices, isPointEvent),
-                ],
-              ),
-              lineBarsData: [
-                // Object curve.
-                LineChartBarData(
-                  spots: objectSpots,
-                  isCurved: true,
-                  curveSmoothness: 0.2,
-                  color: Colors.white,
-                  barWidth: 2.5,
-                  isStrokeCapRound: true,
-                  dotData: FlDotData(
-                    show: true,
-                    checkToShowDot: (spot, barData) {
-                      final idx = barData.spots.indexOf(spot);
-                      return markerIndices.containsKey(idx);
-                    },
-                    getDotPainter: (spot, percent, barData, idx) {
-                      final color = markerIndices[idx] ?? Colors.white;
-                      return FlDotCirclePainter(
-                        radius: 4,
-                        color: color,
-                        strokeWidth: 1.5,
-                        strokeColor: Colors.white,
-                      );
-                    },
-                  ),
-                  belowBarData: BarAreaData(),
-                ),
-                // Moon curve.
-                LineChartBarData(
-                  spots: moonSpots,
-                  isCurved: true,
-                  curveSmoothness: 0.2,
-                  color: Colors.amber.withAlpha(100),
-                  barWidth: 1.2,
-                  isStrokeCapRound: true,
-                  dashArray: [6, 4],
-                  dotData: const FlDotData(show: false),
-                  belowBarData: BarAreaData(),
-                ),
-              ],
-              lineTouchData: LineTouchData(
-                handleBuiltInTouches: true,
-                touchTooltipData: LineTouchTooltipData(
-                  getTooltipItems: (touchedSpots) {
-                    return touchedSpots.map((spot) {
-                      final dt = t0.add(
-                        Duration(seconds: (spot.x * 60).round()),
-                      );
-                      final local = dt.toLocal();
-                      final hh = local.hour.toString().padLeft(2, '0');
-                      final mm = local.minute.toString().padLeft(2, '0');
-                      final label = spot.barIndex == 0 ? 'Object' : 'Moon';
-                      return LineTooltipItem(
-                        '$label: ${spot.y.toStringAsFixed(1)}°\n$hh:$mm',
-                        TextStyle(
-                          color: spot.barIndex == 0
-                              ? Colors.white
-                              : Colors.amber,
-                          fontSize: 11,
-                        ),
-                      );
-                    }).toList();
-                  },
-                ),
-              ),
-            ),
-          ),
+          child: LineChart(chartData),
         ),
         // Legend + Moon illumination
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(
             children: [
-              _legendDot(Colors.white, 'Object'),
+              _legendDot(Colors.white, 'Target'),
               const SizedBox(width: 12),
               _legendDot(Colors.amber.withAlpha(150), 'Moon'),
               const Spacer(),
@@ -302,21 +174,294 @@ class AltitudeChart extends StatelessWidget {
   }
 
   // -------------------------------------------------------------------------
+  // Altitude chart data
+  // -------------------------------------------------------------------------
+
+  LineChartData _buildAltitudeData(
+    DateTime t0,
+    double Function(DateTime) minutesSince,
+    double maxX,
+    RangeAnnotations rangeAnnotations,
+    ExtraLinesData extraLines,
+    Map<int, Color> markerIndices,
+  ) {
+    final pts = profile.objectPoints;
+    double minAlt = 0, maxAlt = 90;
+    for (final p in pts) {
+      if (p.altitudeDeg < minAlt) minAlt = p.altitudeDeg;
+      if (p.altitudeDeg > maxAlt) maxAlt = p.altitudeDeg;
+    }
+    for (final p in profile.moonPoints) {
+      if (p.altitudeDeg > maxAlt) maxAlt = p.altitudeDeg;
+    }
+    minAlt = (minAlt / 10).floor() * 10.0;
+    maxAlt = ((maxAlt / 10).ceil() * 10.0).clamp(30, 90);
+
+    final objectSpots = pts
+        .map((p) => FlSpot(minutesSince(p.timeUtc), p.altitudeDeg))
+        .toList();
+    final moonSpots = profile.moonPoints
+        .map((p) => FlSpot(minutesSince(p.timeUtc), p.altitudeDeg))
+        .toList();
+
+    return LineChartData(
+      minX: 0,
+      maxX: maxX,
+      minY: minAlt,
+      maxY: maxAlt,
+      clipData: const FlClipData.all(),
+      gridData: FlGridData(
+        show: true,
+        drawVerticalLine: false,
+        horizontalInterval: 15,
+        getDrawingHorizontalLine: (value) {
+          if (value == 0) {
+            return const FlLine(
+                color: Colors.white38, strokeWidth: 1.5, dashArray: [4, 4]);
+          }
+          return const FlLine(color: Colors.white10, strokeWidth: 0.5);
+        },
+      ),
+      titlesData: FlTitlesData(
+        topTitles: const AxisTitles(),
+        rightTitles: const AxisTitles(),
+        leftTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            reservedSize: 36,
+            interval: 15,
+            getTitlesWidget: (value, meta) => Text(
+              '${value.toInt()}°',
+              style: const TextStyle(color: Colors.white54, fontSize: 10),
+            ),
+          ),
+        ),
+        bottomTitles: _buildTimeTitles(t0, maxX),
+      ),
+      borderData: FlBorderData(show: false),
+      rangeAnnotations: rangeAnnotations,
+      extraLinesData: extraLines,
+      lineBarsData: [
+        // Target curve
+        LineChartBarData(
+          spots: objectSpots,
+          isCurved: true,
+          curveSmoothness: 0.2,
+          color: Colors.white,
+          barWidth: 2.5,
+          isStrokeCapRound: true,
+          dotData: FlDotData(
+            show: true,
+            checkToShowDot: (spot, barData) {
+              final idx = barData.spots.indexOf(spot);
+              return markerIndices.containsKey(idx);
+            },
+            getDotPainter: (spot, percent, barData, idx) {
+              final color = markerIndices[idx] ?? Colors.white;
+              return FlDotCirclePainter(
+                radius: 4,
+                color: color,
+                strokeWidth: 1.5,
+                strokeColor: Colors.white,
+              );
+            },
+          ),
+          belowBarData: BarAreaData(),
+        ),
+        // Moon curve
+        LineChartBarData(
+          spots: moonSpots,
+          isCurved: true,
+          curveSmoothness: 0.2,
+          color: Colors.amber.withAlpha(100),
+          barWidth: 1.2,
+          isStrokeCapRound: true,
+          dashArray: [6, 4],
+          dotData: const FlDotData(show: false),
+          belowBarData: BarAreaData(),
+        ),
+      ],
+      lineTouchData: LineTouchData(
+        handleBuiltInTouches: true,
+        touchTooltipData: LineTouchTooltipData(
+          getTooltipItems: (touchedSpots) {
+            return touchedSpots.map((spot) {
+              final dt = t0.add(Duration(seconds: (spot.x * 60).round()));
+              final local = dt.toLocal();
+              final hh = local.hour.toString().padLeft(2, '0');
+              final mm = local.minute.toString().padLeft(2, '0');
+              final label = spot.barIndex == 0 ? 'Target' : 'Moon';
+              return LineTooltipItem(
+                '$label: ${spot.y.toStringAsFixed(1)}°\n$hh:$mm',
+                TextStyle(
+                  color: spot.barIndex == 0 ? Colors.white : Colors.amber,
+                  fontSize: 11,
+                ),
+              );
+            }).toList();
+          },
+        ),
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Airmass chart data
+  // Y-axis is inverted (airmass=1 at top, higher at bottom).  This is
+  // achieved by plotting y = -airmass so fl_chart's natural ordering puts
+  // the best value (-1) at the top of the axis.
+  // -------------------------------------------------------------------------
+
+  LineChartData _buildAirmassData(
+    DateTime t0,
+    double Function(DateTime) minutesSince,
+    double maxX,
+    RangeAnnotations rangeAnnotations,
+    ExtraLinesData extraLines,
+  ) {
+    final objectSegs =
+        _buildAirmassSegments(profile.objectPoints, minutesSince);
+    final moonSegs = _buildAirmassSegments(profile.moonPoints, minutesSince);
+    final numObjBars = objectSegs.length;
+
+    // Y-axis caps at _maxAirmass; objects above that scroll off the top.
+    final chartMax = _maxAirmass;
+
+    return LineChartData(
+      minX: 0,
+      maxX: maxX,
+      minY: -chartMax,
+      maxY: -1.0,
+      clipData: const FlClipData.all(),
+      gridData: FlGridData(
+        show: true,
+        drawVerticalLine: false,
+        horizontalInterval: 0.1,
+        getDrawingHorizontalLine: (_) =>
+            const FlLine(color: Colors.white10, strokeWidth: 0.5),
+      ),
+      titlesData: FlTitlesData(
+        topTitles: const AxisTitles(),
+        rightTitles: const AxisTitles(),
+        leftTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            reservedSize: 36,
+            interval: 0.2,
+            getTitlesWidget: (value, meta) => Text(
+              (-value).toStringAsFixed(1),
+              style: const TextStyle(color: Colors.white54, fontSize: 10),
+            ),
+          ),
+        ),
+        bottomTitles: _buildTimeTitles(t0, maxX),
+      ),
+      borderData: FlBorderData(show: false),
+      rangeAnnotations: rangeAnnotations,
+      extraLinesData: extraLines,
+      lineBarsData: [
+        ...objectSegs.map(
+          (spots) => LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            curveSmoothness: 0.2,
+            color: Colors.white,
+            barWidth: 2.5,
+            isStrokeCapRound: true,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(),
+          ),
+        ),
+        ...moonSegs.map(
+          (spots) => LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            curveSmoothness: 0.2,
+            color: Colors.amber.withAlpha(100),
+            barWidth: 1.2,
+            isStrokeCapRound: true,
+            dashArray: [6, 4],
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(),
+          ),
+        ),
+      ],
+      lineTouchData: LineTouchData(
+        handleBuiltInTouches: true,
+        touchTooltipData: LineTouchTooltipData(
+          getTooltipItems: (touchedSpots) {
+            return touchedSpots.map((spot) {
+              final dt = t0.add(Duration(seconds: (spot.x * 60).round()));
+              final local = dt.toLocal();
+              final hh = local.hour.toString().padLeft(2, '0');
+              final mm = local.minute.toString().padLeft(2, '0');
+              final isTarget = spot.barIndex < numObjBars;
+              final label = isTarget ? 'Target' : 'Moon';
+              return LineTooltipItem(
+                '$label: ${(-spot.y).toStringAsFixed(2)}\n$hh:$mm',
+                TextStyle(
+                  color: isTarget ? Colors.white : Colors.amber,
+                  fontSize: 11,
+                ),
+              );
+            }).toList();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Splits [pts] into continuous above-horizon segments, converting each
+  /// altitude to an inverted airmass FlSpot (y = -airmass).
+  List<List<FlSpot>> _buildAirmassSegments(
+      List<AltitudePoint> pts, double Function(DateTime) toMin) {
+    final segments = <List<FlSpot>>[];
+    List<FlSpot>? current;
+    for (final p in pts) {
+      if (p.altitudeDeg <= 0) {
+        if (current != null && current.isNotEmpty) {
+          segments.add(current);
+          current = null;
+        }
+      } else {
+        final am = 1.0 / math.sin(p.altitudeDeg * math.pi / 180.0);
+        current ??= [];
+        current.add(FlSpot(toMin(p.timeUtc), -am));
+      }
+    }
+    if (current != null && current.isNotEmpty) segments.add(current);
+    return segments;
+  }
+
+  // -------------------------------------------------------------------------
+  // Shared helpers
+  // -------------------------------------------------------------------------
+
+  AxisTitles _buildTimeTitles(DateTime t0, double maxX) {
+    return AxisTitles(
+      sideTitles: SideTitles(
+        showTitles: true,
+        reservedSize: 24,
+        interval: _xLabelInterval(maxX),
+        getTitlesWidget: (value, meta) {
+          final dt = t0.add(Duration(seconds: (value * 60).round()));
+          final local = dt.toLocal();
+          final hh = local.hour.toString().padLeft(2, '0');
+          final mm = local.minute.toString().padLeft(2, '0');
+          return Text(
+            '$hh:$mm',
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
+          );
+        },
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // Twilight shading
   // -------------------------------------------------------------------------
 
-  RangeAnnotations _twilightAnnotations(
-    DateTime t0,
-    double minAlt,
-    double maxAlt,
-  ) {
-    // Walk sun points and build vertical colour bands.
-    // Band colour depends on Sun altitude:
-    //   > 0°  → transparent (daytime)
-    //  -6°..0° → civil twilight (light blue-grey)
-    // -12°..-6° → nautical twilight (darker)
-    // -18°..-12° → astronomical twilight (even darker)
-    //  < -18° → night (darkest)
+  RangeAnnotations _twilightAnnotations(DateTime t0) {
     final bands = <VerticalRangeAnnotation>[];
     final sunPts = profile.sunPoints;
 
@@ -338,11 +483,7 @@ class AltitudeChart extends StatelessWidget {
         color = const Color(0xA0080C20); // full night
       }
 
-      bands.add(VerticalRangeAnnotation(
-        x1: x1,
-        x2: x2,
-        color: color,
-      ));
+      bands.add(VerticalRangeAnnotation(x1: x1, x2: x2, color: color));
     }
 
     return RangeAnnotations(verticalRangeAnnotations: bands);
@@ -353,9 +494,9 @@ class AltitudeChart extends StatelessWidget {
   // -------------------------------------------------------------------------
 
   static double _xLabelInterval(double maxX) {
-    if (maxX <= 240) return 30; // ≤4h → every 30 min
-    if (maxX <= 480) return 60; // ≤8h → every hour
-    return 120; // >8h → every 2 hours
+    if (maxX <= 240) return 30;
+    if (maxX <= 480) return 60;
+    return 120;
   }
 
   /// Thin vertical lines at event start/mid/end positions.
@@ -366,8 +507,7 @@ class AltitudeChart extends StatelessWidget {
   ) {
     final pts = profile.objectPoints;
     final lines = <VerticalLine>[];
-    
-    // For point events, only show the single marker with an appropriate label.
+
     if (isPointEvent) {
       final idx = profile.eventStartIdx;
       if (idx >= 0 && idx < pts.length) {
@@ -387,8 +527,7 @@ class AltitudeChart extends StatelessWidget {
       }
       return lines;
     }
-    
-    // For duration events, show start/mid/end.
+
     final labels = {
       profile.eventStartIdx: 'Start',
       if (profile.eventMidIdx != profile.eventStartIdx &&
@@ -417,7 +556,6 @@ class AltitudeChart extends StatelessWidget {
     return lines;
   }
 
-  /// Get an appropriate label for a single-time event based on its category.
   String _pointEventLabel() {
     return switch (event.category) {
       EventCategory.exoplanetTransits => 'Mid-transit',
@@ -441,7 +579,8 @@ class AltitudeChart extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        Text(label,
+            style: const TextStyle(color: Colors.white54, fontSize: 11)),
       ],
     );
   }
