@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../settings/domain/user_settings.dart';
 import '../domain/astro_event.dart';
 import '../domain/bright_star.dart';
+import '../domain/constellation_bounds.dart';
 import '../domain/constellation_lines.dart';
 import 'finder_chart_painter.dart';
 
@@ -25,6 +26,17 @@ final constellationLinesProvider =
   final list = jsonDecode(raw) as List;
   return list
       .map((e) => ConstellationLines.fromJson(e as Map<String, dynamic>))
+      .toList();
+});
+
+/// Provider that loads and caches the constellation boundary polygons.
+final constellationBoundsProvider =
+    FutureProvider<List<ConstellationBounds>>((ref) async {
+  final raw =
+      await rootBundle.loadString('assets/data/constellation_bounds.json');
+  final list = jsonDecode(raw) as List;
+  return list
+      .map((e) => ConstellationBounds.fromJson(e as Map<String, dynamic>))
       .toList();
 });
 
@@ -72,6 +84,7 @@ class _FinderChartState extends ConsumerState<FinderChart> {
   Widget build(BuildContext context) {
     final catalogAsync = ref.watch(brightStarCatalogProvider);
     final constAsync = ref.watch(constellationLinesProvider);
+    final boundsAsync = ref.watch(constellationBoundsProvider);
     final event = widget.event;
 
     // Determine marker type.
@@ -89,6 +102,7 @@ class _FinderChartState extends ConsumerState<FinderChart> {
     // Wait for both providers.
     final stars = catalogAsync.value;
     final constellations = constAsync.value;
+    final bounds = boundsAsync.value;
     if (stars == null) {
       return const SizedBox(
         height: 300,
@@ -141,6 +155,7 @@ class _FinderChartState extends ConsumerState<FinderChart> {
                   fovDeg: _fov,
                   stars: stars,
                   constellations: constellations ?? [],
+                  boundaries: bounds ?? [],
                   uncertainPosition: isUncertain,
                   isRadiant: isMeteorShower,
                   horizonDecDeg: horizonDec,

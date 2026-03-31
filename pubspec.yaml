@@ -76,6 +76,7 @@ flutter:
     - assets/data/variable_stars.json
     - assets/data/bright_stars.json
     - assets/data/constellation_lines.json
+    - assets/data/constellation_bounds.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

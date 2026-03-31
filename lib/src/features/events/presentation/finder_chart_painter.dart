@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../domain/bright_star.dart';
+import '../domain/constellation_bounds.dart';
 import '../domain/constellation_lines.dart';
 
 /// Stereographic projection painter that renders a patch of sky
@@ -14,6 +15,7 @@ class FinderChartPainter extends CustomPainter {
   final double fovDeg;
   final List<BrightStar> stars;
   final List<ConstellationLines> constellations;
+  final List<ConstellationBounds> boundaries;
   final bool uncertainPosition;
   final bool isRadiant;
   final double? horizonDecDeg;
@@ -27,16 +29,12 @@ class FinderChartPainter extends CustomPainter {
     required this.fovDeg,
     required this.stars,
     required this.constellations,
+    required this.boundaries,
     this.uncertainPosition = false,
     this.isRadiant = false,
     this.horizonDecDeg,
     this.targetLabel,
   });
-
-  // Build a HIP → (ra, dec) lookup once per paint.
-  late final Map<int, BrightStar> _hipIndex = {
-    for (final s in stars) s.hip: s,
-  };
 
   static double _deg2rad(double d) => d * math.pi / 180.0;
 
@@ -105,6 +103,9 @@ class FinderChartPainter extends CustomPainter {
 
     // --- Coordinate grid ---
     _drawGrid(canvas, cx, cy, radius);
+
+    // --- Constellation boundaries ---
+    _drawBoundaries(canvas, cx, cy, radius);
 
     // --- Constellation lines ---
     _drawConstellations(canvas, cx, cy, radius);
@@ -295,6 +296,45 @@ class FinderChartPainter extends CustomPainter {
     }
   }
 
+  void _drawBoundaries(Canvas canvas, double cx, double cy, double radius) {
+    final paint = Paint()
+      ..color = const Color(0x33FFFFFF) // very faint white
+      ..strokeWidth = 0.5
+      ..style = PaintingStyle.stroke;
+
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, cx * 2, cy * 2));
+
+    for (final bound in boundaries) {
+      for (final ring in bound.rings) {
+        if (ring.length < 2) continue;
+        final path = Path();
+        bool started = false;
+
+        for (int i = 0; i < ring.length; i++) {
+          final ra = ring[i][0];
+          final dec = ring[i][1];
+          final p = _projectUnclamped(ra, dec);
+          if (p == null) {
+            started = false;
+            continue;
+          }
+          final px = cx + p.dx * radius;
+          final py = cy + p.dy * radius;
+          if (!started) {
+            path.moveTo(px, py);
+            started = true;
+          } else {
+            path.lineTo(px, py);
+          }
+        }
+        canvas.drawPath(path, paint);
+      }
+    }
+
+    canvas.restore();
+  }
+
   void _drawConstellations(
       Canvas canvas, double cx, double cy, double radius) {
     final linePaint = Paint()
@@ -317,34 +357,34 @@ class FinderChartPainter extends CustomPainter {
       double sumX = 0, sumY = 0;
       int visible = 0;
 
-      for (final seg in con.segments) {
-        final s1 = _hipIndex[seg[0]];
-        final s2 = _hipIndex[seg[1]];
-        if (s1 == null || s2 == null) continue;
+      for (final polyline in con.lines) {
+        for (int i = 0; i < polyline.length - 1; i++) {
+          final ra1 = polyline[i][0];
+          final dec1 = polyline[i][1];
+          final ra2 = polyline[i + 1][0];
+          final dec2 = polyline[i + 1][1];
 
-        // Use unclamped projection so a line is still drawn even when
-        // one endpoint is outside the FOV — the canvas clip handles it.
-        final p1 = _projectUnclamped(s1.ra, s1.dec);
-        final p2 = _projectUnclamped(s2.ra, s2.dec);
-        if (p1 == null || p2 == null) continue;
+          final p1 = _projectUnclamped(ra1, dec1);
+          final p2 = _projectUnclamped(ra2, dec2);
+          if (p1 == null || p2 == null) continue;
 
-        final px1 = cx + p1.dx * radius;
-        final py1 = cy + p1.dy * radius;
-        final px2 = cx + p2.dx * radius;
-        final py2 = cy + p2.dy * radius;
+          final px1 = cx + p1.dx * radius;
+          final py1 = cy + p1.dy * radius;
+          final px2 = cx + p2.dx * radius;
+          final py2 = cy + p2.dy * radius;
 
-        canvas.drawLine(Offset(px1, py1), Offset(px2, py2), linePaint);
+          canvas.drawLine(Offset(px1, py1), Offset(px2, py2), linePaint);
 
-        // Only include points within the FOV for label placement.
-        if (p1.dx * p1.dx + p1.dy * p1.dy <= 1.0) {
-          sumX += px1;
-          sumY += py1;
-          visible++;
-        }
-        if (p2.dx * p2.dx + p2.dy * p2.dy <= 1.0) {
-          sumX += px2;
-          sumY += py2;
-          visible++;
+          if (p1.dx * p1.dx + p1.dy * p1.dy <= 1.0) {
+            sumX += px1;
+            sumY += py1;
+            visible++;
+          }
+          if (p2.dx * p2.dx + p2.dy * p2.dy <= 1.0) {
+            sumX += px2;
+            sumY += py2;
+            visible++;
+          }
         }
       }
 
@@ -531,6 +571,7 @@ class FinderChartPainter extends CustomPainter {
         old.fovDeg != fovDeg ||
         old.stars != stars ||
         old.constellations != constellations ||
+        old.boundaries != boundaries ||
         old.uncertainPosition != uncertainPosition ||
         old.isRadiant != isRadiant;
   }
