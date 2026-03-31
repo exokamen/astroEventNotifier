@@ -9,12 +9,15 @@ class SimbadResult {
   final double raDeg;
   final double decDeg;
   final String objectType;
+  /// Best available magnitude (V, then G, R, B fallback). Null if none.
+  final double? magnitude;
 
   const SimbadResult({
     required this.name,
     required this.raDeg,
     required this.decDeg,
     required this.objectType,
+    this.magnitude,
   });
 }
 
@@ -266,9 +269,13 @@ class SimbadService {
     if (trimmed.isEmpty) return null;
 
     // Use SIMBAD's TAP service with an ADQL query.
-    final query = "SELECT TOP 1 main_id, ra, dec, otype "
-        "FROM basic JOIN ident ON oid = ident.oidref "
-        "WHERE id = '${_escapeSql(trimmed)}'";
+    // Join allfluxes to fetch V, G, R, B magnitudes (prefer V).
+    final query = "SELECT TOP 1 b.main_id, b.ra, b.dec, b.otype, "
+        "f.V, f.G, f.R, f.B "
+        "FROM basic AS b "
+        "JOIN ident ON b.oid = ident.oidref "
+        "LEFT JOIN allfluxes AS f ON b.oid = f.oidref "
+        "WHERE ident.id = '${_escapeSql(trimmed)}'";
 
     try {
       final response = await _dio.get(
@@ -299,11 +306,19 @@ class SimbadService {
 
       if (ra == null || dec == null) return null;
 
+      // Pick best magnitude: V → G → R → B.
+      final vMag = (row[4] as num?)?.toDouble();
+      final gMag = (row[5] as num?)?.toDouble();
+      final rMag = (row[6] as num?)?.toDouble();
+      final bMag = (row[7] as num?)?.toDouble();
+      final mag = vMag ?? gMag ?? rMag ?? bMag;
+
       return SimbadResult(
         name: mainId,
         raDeg: ra,
         decDeg: dec,
         objectType: _otypeLabels[otype] ?? otype,
+        magnitude: mag,
       );
     } catch (e) {
       debugPrint('SIMBAD lookup failed: $e');

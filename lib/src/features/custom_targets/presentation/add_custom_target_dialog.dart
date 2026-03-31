@@ -59,6 +59,9 @@ class _AddCustomTargetDialogState
         _decCtrl.text = result.decDeg.toStringAsFixed(5);
         _nameCtrl.text = result.name;
         _descCtrl.text = result.objectType;
+        if (result.magnitude != null) {
+          _magCtrl.text = result.magnitude!.toStringAsFixed(2);
+        }
         _simbadError = null;
       } else {
         _simbadError = 'Object not found in SIMBAD';
