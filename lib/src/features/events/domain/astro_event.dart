@@ -113,7 +113,7 @@ class AstroEvent {
       description: json['description'] as String,
       category: EventCategory.values.firstWhere(
         (c) => c.name == json['category'],
-        orElse: () => EventCategory.meteorShowers,
+        orElse: () => EventCategory.customTargets,
       ),
       dateTimeUtc: DateTime.parse(json['dateTimeUtc'] as String),
       endDateTimeUtc: json['endDateTimeUtc'] != null

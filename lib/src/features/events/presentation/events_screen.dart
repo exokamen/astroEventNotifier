@@ -13,6 +13,7 @@ import '../application/favorite_events_provider.dart';
 import '../application/selected_date_provider.dart';
 import '../domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
+import '../../custom_targets/presentation/add_custom_target_dialog.dart';
 
 class EventsScreen extends ConsumerWidget {
   const EventsScreen({super.key});
@@ -130,6 +131,20 @@ class EventsScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        mini: true,
+        tooltip: 'Add custom target',
+        onPressed: () async {
+          final added = await showDialog<bool>(
+            context: context,
+            builder: (_) => const AddCustomTargetDialog(),
+          );
+          if (added == true) {
+            ref.read(upcomingEventsProvider.notifier).refresh();
+          }
+        },
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -357,6 +372,8 @@ class _EventCard extends ConsumerWidget {
         icon = Icons.lens_blur;
       case EventCategory.variableStars:
         icon = Icons.auto_awesome;
+      case EventCategory.customTargets:
+        icon = Icons.my_location;
       default:
         icon = Icons.star;
     }

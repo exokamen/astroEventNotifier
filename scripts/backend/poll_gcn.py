@@ -1,10 +1,9 @@
 """Poll GCN for real-time transient alerts via Kafka.
 
-Subscribes to three families of GCN Kafka topics:
+Subscribes to two families of GCN Kafka topics:
 
 1. ``gcn.notices.*``       – new-format JSON notices (Einstein Probe, SVOM, …)
 2. ``gcn.classic.text.*``  – classic text notices (Swift BAT, Fermi GBM)
-3. ``gcn.circulars``       – human-written circulars (GRB follow-up reports)
 
 Requires GCN credentials: register at https://gcn.nasa.gov/quickstart
 to obtain a client_id and client_secret, then set them as environment
@@ -58,19 +57,42 @@ _CLASSIC_TEXT_GRB_TOPICS = [
     "gcn.classic.text.CALET_GBM_FLT_LC",
 ]
 
-# Subscribe to the Circulars stream too (replaces the broken REST API).
-_CIRCULARS_TOPIC = "gcn.circulars"
-
 # Topics whose names contain these substrings are test/simulation events
 # and should be discarded before sending to users.
 _TEST_TOPIC_FRAGMENTS = [".test.", ".test_", "_POS_TEST", "_GRB_POS_TEST"]
 
-# Regex patterns for identifying GRB circulars.
-_GRB_CIRC_RE = re.compile(
-    r"\b(GRB\s+\d{6}[A-Z]?|swift.*detect|fermi.*detect|svom.*detect)",
-    re.IGNORECASE,
-)
-_GRB_NAME_RE = re.compile(r"\bGRB\s+(\d{6}[A-Z]?)", re.IGNORECASE)
+# Map topic fragments to GCN mission page URLs (individual notice pages 404).
+_TOPIC_TO_MISSION_URL: dict[str, str] = {
+    "swift": "https://gcn.nasa.gov/missions/swift",
+    "fermi": "https://gcn.nasa.gov/missions/fermi",
+    "einstein_probe": "https://gcn.nasa.gov/missions/einstein-probe",
+    "svom": "https://gcn.nasa.gov/missions/svom",
+    "lvc": "https://gcn.nasa.gov/missions/ligo-virgo-kagra",
+    "ligo": "https://gcn.nasa.gov/missions/ligo-virgo-kagra",
+    "kagra": "https://gcn.nasa.gov/missions/ligo-virgo-kagra",
+    "icecube": "https://gcn.nasa.gov/missions/icecube",
+    "integral": "https://gcn.nasa.gov/missions/integral",
+    "gecam": "https://gcn.nasa.gov/missions/gecam",
+    "calet": "https://gcn.nasa.gov/missions/calet",
+    "burstcube": "https://gcn.nasa.gov/missions/burstcube",
+    "chime": "https://gcn.nasa.gov/missions/chime",
+    "maxi": "https://gcn.nasa.gov/missions/maxi",
+    "amon": "https://gcn.nasa.gov/missions/amon",
+    "konus": "https://gcn.nasa.gov/missions/konus",
+    "agile": "https://gcn.nasa.gov/missions/agile",
+    "snews": "https://gcn.nasa.gov/missions/snews",
+    "dsa110": "https://gcn.nasa.gov/missions/dsa-110",
+}
+
+
+def _mission_url(topic: str) -> str:
+    """Return the best GCN mission-page URL for a Kafka topic."""
+    lower = topic.lower()
+    for key, url in _TOPIC_TO_MISSION_URL.items():
+        if key in lower:
+            return url
+    return "https://gcn.nasa.gov/notices"
+
 
 # Limits
 _MAX_ALERTS_PER_TYPE = 20   # cap per event type so one noisy topic can't starve others
@@ -113,13 +135,10 @@ def _build_subject(topic: str, data: dict) -> str:
 def _parse_notice(topic: str, raw: bytes) -> Optional[dict]:
     """Parse a raw Kafka message into an alert dict.
 
-    Handles three formats:
+    Handles two formats:
     - JSON  (gcn.notices.*)
     - Classic text  (gcn.classic.text.*)
-    - Circulars  (gcn.circulars)
     """
-    if topic == _CIRCULARS_TOPIC:
-        return _parse_circular(raw)
     if topic.startswith("gcn.classic.text."):
         return _parse_classic_text(topic, raw)
     return _parse_json_notice(topic, raw)
@@ -145,13 +164,25 @@ def _parse_json_notice(topic: str, raw: bytes) -> Optional[dict]:
     notice_id = _extract_notice_id(data)
     subject = _build_subject(topic, data)
 
-    # Coordinates — try top-level first, then nested 'position' object.
+    # Coordinates — try multiple common field names and nested objects.
     ra = data.get("ra")
+    if ra is None:
+        ra = data.get("right_ascension")
     dec = data.get("dec")
-    if ra is None and isinstance(data.get("position"), dict):
-        pos = data["position"]
-        ra = pos.get("ra")
-        dec = pos.get("dec")
+    if dec is None:
+        dec = data.get("declination")
+    for nested_key in ("position", "best_position", "properties",
+                        "localization", "event"):
+        if ra is not None:
+            break
+        nested = data.get(nested_key)
+        if isinstance(nested, dict):
+            ra = nested.get("ra")
+            if ra is None:
+                ra = nested.get("right_ascension")
+            dec = nested.get("dec")
+            if dec is None:
+                dec = nested.get("declination")
 
     # Event time — try trigger_time first, then event_tstart.
     event_time = data.get("trigger_time", "") or data.get("event_tstart", "")
@@ -164,9 +195,7 @@ def _parse_json_notice(topic: str, raw: bytes) -> Optional[dict]:
         "notice_topic": topic,
         "subject": subject,
         "event_time": str(event_time) if event_time else "",
-        "url": f"https://gcn.nasa.gov/notices/{notice_id}"
-        if notice_id and not notice_id.startswith("gcn.")
-        else "",
+        "url": _mission_url(topic),
         "ra": str(ra) if ra is not None else "",
         "dec": str(dec) if dec is not None else "",
         "magnitude": "",
@@ -185,9 +214,11 @@ def _parse_classic_text(topic: str, raw: bytes) -> Optional[dict]:
         return m.group(1).strip() if m else ""
 
     # Extract coordinates — classic notices use key names like
-    # GRB_RA / SRC_RA / EVENT_RA depending on mission.
-    ra_str = _val(r"(?:GRB|SRC|EVENT)_RA") or _val("RA")
-    dec_str = _val(r"(?:GRB|SRC|EVENT)_DEC") or _val("DEC")
+    # GRB_RA / SRC_RA / EVENT_RA / BURST_RA / TRIGGER_RA depending on mission.
+    ra_str = (_val(r"(?:GRB|SRC|EVENT|BURST|TRIGGER|OBJ)_RA")
+              or _val("RA") or _val("CURR_RA"))
+    dec_str = (_val(r"(?:GRB|SRC|EVENT|BURST|TRIGGER|OBJ)_DEC")
+               or _val("DEC") or _val("CURR_DEC"))
     ra = _extract_float(ra_str)
     dec = _extract_float(dec_str)
 
@@ -214,44 +245,9 @@ def _parse_classic_text(topic: str, raw: bytes) -> Optional[dict]:
         "notice_topic": topic,
         "subject": subject[:100],
         "event_time": trigger_time,
-        "url": "",
+        "url": _mission_url(topic),
         "ra": f"{ra:.5f}" if ra is not None else "",
         "dec": f"{dec:.5f}" if dec is not None else "",
-        "magnitude": "",
-    }
-
-
-def _parse_circular(raw: bytes) -> Optional[dict]:
-    """Parse a GCN Circular from the ``gcn.circulars`` Kafka topic."""
-    try:
-        data = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
-        return None
-
-    if not isinstance(data, dict):
-        return None
-
-    subject = data.get("subject", "") or data.get("title", "")
-    circ_id = data.get("circularId", "") or data.get("id", "")
-
-    # Only forward GRB-related circulars to avoid noise.
-    if not _GRB_CIRC_RE.search(subject):
-        return None
-
-    grb_match = _GRB_NAME_RE.search(subject)
-    name = f"GRB {grb_match.group(1)}" if grb_match else ""
-
-    return {
-        "source": "gcn",
-        "event_type": "grb",
-        "fcm_topic": GCN_EVENT_TYPES["grb"]["fcm_topic"],
-        "notice_id": str(circ_id) if circ_id else "",
-        "notice_topic": _CIRCULARS_TOPIC,
-        "subject": subject[:100],
-        "event_time": "",
-        "url": f"https://gcn.nasa.gov/circulars/{circ_id}" if circ_id else "",
-        "ra": "",
-        "dec": "",
         "magnitude": "",
     }
 
@@ -334,17 +330,14 @@ def poll_gcn() -> list[dict]:
                 "Classic topics NOT on broker: %s", ", ".join(missing_classic)
             )
 
-        # Add circulars topic
-        circulars = [_CIRCULARS_TOPIC] if _CIRCULARS_TOPIC in meta.topics else []
-
-        all_topics = sorted(set(notice_topics + classic_topics + circulars))
+        all_topics = sorted(set(notice_topics + classic_topics))
         if not all_topics:
             logger.warning("No GCN topics found on Kafka")
             return []
 
         logger.info(
-            "Subscribing to %d GCN topic(s) (%d notices, %d classic, %d circulars)",
-            len(all_topics), len(notice_topics), len(classic_topics), len(circulars),
+            "Subscribing to %d GCN topic(s) (%d notices, %d classic)",
+            len(all_topics), len(notice_topics), len(classic_topics),
         )
         consumer.subscribe(
             all_topics,

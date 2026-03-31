@@ -75,7 +75,7 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 25.  ✅ Add an **interactive sky map** (custom painter or `flutter_map` with celestial tile layer) showing current event positions relative to the user's horizon.
 26.  ✅ Implement **observability scoring** — combine altitude, Moon proximity, twilight phase, and optionally weather (OpenWeatherMap API) into a quality score per event.
 27.  ✅ Add an **observability graph** showing altitude over time with event markers — plot time on the x-axis and object altitude on the y-axis for the event duration, with markers for event start, middle, and end. **ENHANCED**: Added RA/Dec fallback so all events with known coordinates (exoplanets, variable stars, comets, asteroids) get the graph; added airmass mode toggle on the chart (Y-axis inverted, 1.0–2.5 range); replaced "Object" label with "Target" throughout.
-28. Add crashlytics with Firebase to the app. 
+28. Add Google crashlytics with Firebase to the app. 
 29.  Implement **Observatory Mode** — a night-vision-safe theme toggled from settings (or quick-action in the app bar) that replaces all UI colors with deep red on near-black to preserve dark adaptation. Specifics:
      -   Background: true black (`#000000`)
      -   Primary text & icons: deep red (`#CC0000`) at full opacity
@@ -88,12 +88,14 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
      -   Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
 30.  **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
 31.  **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
-32.  **Custom Targets & Events** — Allow users to create and add their own observation targets, comets, or events to the calendar via a user-friendly dialog. Triggered from a "+" FAB button in the bottom-right corner . Features: manual RA/Dec entry, optional name/description, event type selection, date/time scheduling, and persistence via Hive. Custom entries appear alongside built-in events in the calendar view. Optionally, name lookup via SIMBAD. 
+32.  ✅ **Custom Targets & Events** — Allow users to create and add their own observation targets, comets, or events to the calendar via a user-friendly dialog. Triggered from a "+" FAB button in the bottom-right corner. Features: manual RA/Dec entry, optional name/description, event type selection, date/time scheduling, and persistence via Hive. Custom entries appear alongside built-in events in the calendar view. Name lookup via SIMBAD. 
 33. **Exoplanet Transit** Add an expected transit curve - possibly using BATMAN by Laura Kreidberg. Add references to any science papers used to get this. The data needed for this (beyond the ephemeris), should come from the same source as the ephemeris, i.e., exoplanet.eu, if available. 
 34. **References** add references to websites and resources used (GCN, SIMBAD, ALERCE, exoplanet.eu, etc etc) should be stated  where relevant - event details or alerts. Alerts should clearly state where they are taking the user (nasa page, whatever). Any software (like BATMAN) should also be referenced. 
 35. **Visual consistency** Alerts and event details should be visually consistent - same format icons, same color scheme, etc. 
 36. **Alerts details** - Should be similar to event details - coordinates, time of event, magnitude, observability, finder chart, altitude/airmass chart, etc. Also with a "More details" link to the GCN/NOAA website. 
 37. ✅ **Finder chart constellation drawings** - currently, they are all wrong. Use the standard ones, e.g., from here: https://raw.githubusercontent.com/dieghernan/celestial_data/main/data/mw.min.geojson
+38. ✅ **The GRB and FRB alerts from GCN** have some issues. The GRB alerts come from the circulars. Can they come from the notices? The FRB alerts are clickable, but they always go to a 404 web page. 
+
 
 ---
 

@@ -201,6 +201,8 @@ class EventDetailScreen extends ConsumerWidget {
         return Icons.circle_outlined;
       case EventCategory.exoplanetTransits:
         return Icons.trip_origin;
+      case EventCategory.customTargets:
+        return Icons.my_location;
     }
   }
 
@@ -222,6 +224,8 @@ class EventDetailScreen extends ConsumerWidget {
         return 'Asteroid';
       case EventCategory.exoplanetTransits:
         return 'Exoplanet Transit';
+      case EventCategory.customTargets:
+        return 'Custom Target';
     }
   }
 }

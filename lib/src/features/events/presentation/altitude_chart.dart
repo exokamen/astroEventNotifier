@@ -90,7 +90,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
 
     final chartData = _showAirmass
         ? _buildAirmassData(
-            t0, minutesSince, maxX, rangeAnnotations, extraLines)
+            t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices)
         : _buildAltitudeData(
             t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices);
 
@@ -318,7 +318,19 @@ class _AltitudeChartState extends State<AltitudeChart> {
     double maxX,
     RangeAnnotations rangeAnnotations,
     ExtraLinesData extraLines,
+    Map<int, Color> markerIndices,
   ) {
+    // Build x-position → color map so we can match dots by time
+    // (segments skip below-horizon points, so index-based lookup won't work).
+    final markerXs = <double, Color>{};
+    final allPts = profile.objectPoints;
+    for (final entry in markerIndices.entries) {
+      final idx = entry.key;
+      if (idx >= 0 && idx < allPts.length) {
+        markerXs[minutesSince(allPts[idx].timeUtc)] = entry.value;
+      }
+    }
+
     final objectSegs =
         _buildAirmassSegments(profile.objectPoints, minutesSince);
     final moonSegs = _buildAirmassSegments(profile.moonPoints, minutesSince);
@@ -368,7 +380,22 @@ class _AltitudeChartState extends State<AltitudeChart> {
             color: Colors.white,
             barWidth: 2.5,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
+            dotData: markerXs.isEmpty
+                ? const FlDotData(show: false)
+                : FlDotData(
+                    show: true,
+                    checkToShowDot: (spot, _) =>
+                        markerXs.containsKey(spot.x),
+                    getDotPainter: (spot, percent, barData, idx) {
+                      final color = markerXs[spot.x] ?? Colors.white;
+                      return FlDotCirclePainter(
+                        radius: 4,
+                        color: color,
+                        strokeWidth: 1.5,
+                        strokeColor: Colors.white,
+                      );
+                    },
+                  ),
             belowBarData: BarAreaData(),
           ),
         ),
@@ -566,6 +593,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
       EventCategory.issPasses => 'Pass',
       EventCategory.comets => 'Closest Approach',
       EventCategory.asteroids => 'Closest Approach',
+      EventCategory.customTargets => 'Event',
     };
   }
 

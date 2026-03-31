@@ -9,7 +9,8 @@ enum EventCategory {
   comets('Comets', 'Bright and newly-discovered comets'),
   asteroids('Asteroids', 'Bright and near-Earth asteroids'),
   exoplanetTransits('Exoplanet Transits', 'Known exoplanet transit events'),
-  variableStars('Variable Stars', 'Predicted maxima and minima of periodic variable stars');
+  variableStars('Variable Stars', 'Predicted maxima and minima of periodic variable stars'),
+  customTargets('Custom Targets', 'User-defined observation targets and events');
 
   final String displayName;
   final String description;
@@ -66,6 +67,7 @@ class UserSettings {
       EventCategory.asteroids,
       EventCategory.exoplanetTransits,
       EventCategory.variableStars,
+      EventCategory.customTargets,
     },
     this.notificationLeadMinutes = const [60, 15],
     this.minimumAltitude = 10.0,

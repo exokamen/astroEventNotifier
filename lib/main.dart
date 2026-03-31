@@ -11,6 +11,7 @@ import 'src/app.dart';
 import 'src/features/alerts/data/alert_repository.dart';
 import 'src/features/alerts/data/fcm_service.dart';
 import 'src/features/background/data/background_refresh_service.dart';
+import 'src/features/custom_targets/data/custom_target_repository.dart';
 import 'src/features/events/data/event_cache_repository.dart';
 import 'src/features/events/data/favorite_repository.dart';
 import 'src/features/notifications/application/notification_provider.dart';
@@ -28,6 +29,7 @@ void main() async {
   await Hive.openBox(EventCacheRepository.boxName);
   await Hive.openBox(AlertRepository.boxName);
   await Hive.openBox(FavoriteRepository.boxName);
+  await Hive.openBox(CustomTargetRepository.boxName);
 
   // Initialize Firebase (FCM for transient push alerts).
   // Requires google-services.json in android/app/.

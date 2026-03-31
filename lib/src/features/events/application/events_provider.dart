@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'event_cache_provider.dart';
 import 'selected_date_provider.dart';
+import '../../custom_targets/application/custom_targets_provider.dart';
 import '../../ephemeris/application/asteroid_events_provider.dart';
 import '../../ephemeris/application/comet_events_provider.dart';
 import '../../ephemeris/application/eclipse_events_provider.dart';
@@ -36,6 +37,7 @@ class UpcomingEventsNotifier
     final cometState = ref.watch(cometEventsProvider);
     final exoplanetState = ref.watch(exoplanetTransitEventsProvider);
     final variableStarState = ref.watch(variableStarEventsProvider);
+    final customTargets = ref.watch(customTargetsProvider);
     final settings = ref.watch(settingsProvider);
 
     // If any source is loading, show loading.
@@ -125,6 +127,7 @@ class UpcomingEventsNotifier
       ...cometEvents,
       ...exoplanetEvents,
       ...variableStarEvents,
+      ...customTargets,
     ].where((e) => enabledCategories.contains(e.category));
     // When viewing today, only show future events.
     if (isToday) {

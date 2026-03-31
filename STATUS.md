@@ -172,7 +172,7 @@ GitHub Actions polling backend + FCM push notifications for transient alerts.
 
 ### Backend (`scripts/backend/`) ✅
 - **`poll_all.py`** — main entry point, runs two poll cycles per GitHub Actions invocation (~2.5 min effective latency)
-- **`poll_gcn.py`** — consumes GCN Notices via `gcn-kafka` (Kafka stream), classifies by Kafka topic name (GRB, GW, neutrino, X-ray, FRB, supernova, optical, other), extracts coordinates from structured JSON. Offsets managed by Kafka consumer group. **No pre-filtering** — all notices are forwarded.
+- **`poll_gcn.py`** — consumes GCN Notices via `gcn-kafka` (Kafka stream) from two topic families: `gcn.notices.*` (JSON) and `gcn.classic.text.*` (Swift BAT, Fermi GBM). Classifies by topic name (GRB, GW, FRB, supernova). Enhanced coordinate extraction from multiple field names and nested objects. Alert URLs link to GCN mission pages (individual notice URLs 404). Offsets managed by Kafka consumer group.
 - **`poll_tns.py`** — polls IAU Transient Name Server for newly classified transients (optional, requires free bot API key)
 - **`poll_noaa.py`** — polls NOAA SWPC for solar flares (all classes) and planetary Kp index (geomagnetic storms). No API key needed.
 - **`send_fcm.py`** — sends per-type FCM topic messages with full event metadata in the data payload
