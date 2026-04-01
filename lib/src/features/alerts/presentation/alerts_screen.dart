@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../ephemeris/presentation/moon_phase_icon.dart';
 import '../../settings/application/settings_provider.dart';
@@ -150,9 +150,7 @@ class _AlertCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           ref.read(alertsProvider.notifier).markRead(alert.id);
-          if (alert.url.isNotEmpty) {
-            _openUrl(alert.url);
-          }
+          context.push('/alert-detail', extra: alert);
         },
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -271,13 +269,6 @@ class _AlertCard extends ConsumerWidget {
         icon = Icons.new_releases;
     }
     return Icon(icon, size: 28, color: Colors.amber);
-  }
-
-  void _openUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 
   String _formatTime(DateTime dt) {

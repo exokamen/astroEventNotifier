@@ -41,6 +41,9 @@ class AstroEvent {
   /// "Jupiter", "Mira"). Falls back to [title] when null.
   final String? targetName;
 
+  /// Optional: spectral type of the host star (e.g. "G0V", "M5e-M9e").
+  final String? spectralType;
+
   /// Observability quality score, computed from altitude, Moon proximity,
   /// twilight phase, and cloud cover. Null until scoring runs.
   final ObservabilityScore? observabilityScore;
@@ -58,6 +61,7 @@ class AstroEvent {
     this.raDeg,
     this.decDeg,
     this.targetName,
+    this.spectralType,
     this.observabilityScore,
   });
 
@@ -82,6 +86,7 @@ class AstroEvent {
       raDeg: raDeg,
       decDeg: decDeg,
       targetName: targetName,
+      spectralType: spectralType,
       observabilityScore: observabilityScore ?? this.observabilityScore,
     );
   }
@@ -104,6 +109,7 @@ class AstroEvent {
         if (raDeg != null) 'raDeg': raDeg,
         if (decDeg != null) 'decDeg': decDeg,
         if (targetName != null) 'targetName': targetName,
+        if (spectralType != null) 'spectralType': spectralType,
       };
 
   factory AstroEvent.fromJson(Map<String, dynamic> json) {
@@ -125,6 +131,7 @@ class AstroEvent {
       raDeg: (json['raDeg'] as num?)?.toDouble(),
       decDeg: (json['decDeg'] as num?)?.toDouble(),
       targetName: json['targetName'] as String?,
+      spectralType: json['spectralType'] as String?,
     );
   }
 }

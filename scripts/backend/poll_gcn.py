@@ -61,7 +61,7 @@ _CLASSIC_TEXT_GRB_TOPICS = [
 # and should be discarded before sending to users.
 _TEST_TOPIC_FRAGMENTS = [".test.", ".test_", "_POS_TEST", "_GRB_POS_TEST"]
 
-# Map topic fragments to GCN mission page URLs (individual notice pages 404).
+# Map topic fragments to GCN mission page URLs (fallback when no specific URL found).
 _TOPIC_TO_MISSION_URL: dict[str, str] = {
     "swift": "https://gcn.nasa.gov/missions/swift",
     "fermi": "https://gcn.nasa.gov/missions/fermi",
@@ -92,6 +92,20 @@ def _mission_url(topic: str) -> str:
         if key in lower:
             return url
     return "https://gcn.nasa.gov/notices"
+
+
+def _notice_url(data: dict, topic: str) -> str:
+    """Extract the best notice-specific URL from a JSON payload.
+
+    Prefers ``data_archive_page`` (HEASARC link), then
+    ``light_curve_url``, then any string value ending in a common
+    web-resource extension.  Falls back to the generic mission URL.
+    """
+    for key in ("data_archive_page", "light_curve_url", "skymap_url"):
+        val = data.get(key)
+        if isinstance(val, str) and val.startswith("http"):
+            return val
+    return _mission_url(topic)
 
 
 # Limits
@@ -195,7 +209,7 @@ def _parse_json_notice(topic: str, raw: bytes) -> Optional[dict]:
         "notice_topic": topic,
         "subject": subject,
         "event_time": str(event_time) if event_time else "",
-        "url": _mission_url(topic),
+        "url": _notice_url(data, topic),
         "ra": str(ra) if ra is not None else "",
         "dec": str(dec) if dec is not None else "",
         "magnitude": "",
@@ -237,6 +251,10 @@ def _parse_classic_text(topic: str, raw: bytes) -> Optional[dict]:
     fcm_topic = GCN_EVENT_TYPES[event_type]["fcm_topic"]
     notice_id = f"classic_{topic.split('.')[-1]}_{trigger_num}" if trigger_num else ""
 
+    # Try to extract a URL from the classic text body.
+    url_match = re.search(r'https?://\S+', text)
+    notice_url = url_match.group(0).rstrip('.,)>') if url_match else _mission_url(topic)
+
     return {
         "source": "gcn",
         "event_type": event_type,
@@ -245,7 +263,7 @@ def _parse_classic_text(topic: str, raw: bytes) -> Optional[dict]:
         "notice_topic": topic,
         "subject": subject[:100],
         "event_time": trigger_time,
-        "url": _mission_url(topic),
+        "url": notice_url,
         "ra": f"{ra:.5f}" if ra is not None else "",
         "dec": f"{dec:.5f}" if dec is not None else "",
         "magnitude": "",

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/alerts/application/alerts_provider.dart';
+import '../features/alerts/domain/transient_alert.dart';
+import '../features/alerts/presentation/alert_detail_screen.dart';
 import '../features/alerts/presentation/alerts_screen.dart';
 import '../features/events/domain/astro_event.dart';
 import '../features/events/presentation/event_detail_screen.dart';
@@ -26,6 +28,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final event = state.extra! as AstroEvent;
           return EventDetailScreen(event: event);
+        },
+      ),
+      // Alert detail — same pattern as event detail.
+      GoRoute(
+        path: '/alert-detail',
+        name: 'alert-detail',
+        builder: (context, state) {
+          final alert = state.extra! as TransientAlert;
+          return AlertDetailScreen(alert: alert);
         },
       ),
       StatefulShellRoute.indexedStack(

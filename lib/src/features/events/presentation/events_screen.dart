@@ -440,34 +440,32 @@ class _EventCard extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(event.description, style: style),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 0,
+          runSpacing: 2,
           children: [
             if (hasExtras)
               Text(extras.join(' • '), style: style),
             if (hasExtras && hasStars)
               Text(' • ', style: style),
             if (hasStars)
-              ..._starsIcons(event.observabilityScore!.starRating),
+              ...List.generate(5, (i) {
+                final pos = i + 1;
+                final rating = event.observabilityScore!.starRating;
+                final IconData icon;
+                if (rating >= pos) {
+                  icon = Icons.star;
+                } else if (rating >= pos - 0.5) {
+                  icon = Icons.star_half;
+                } else {
+                  icon = Icons.star_border;
+                }
+                return Icon(icon, size: 14, color: Colors.white70);
+              }),
           ],
         ),
       ],
     );
-  }
-
-  /// Build a list of grayscale star icons from a 0.0–5.0 rating.
-  static List<Widget> _starsIcons(double rating) {
-    return List.generate(5, (i) {
-      final pos = i + 1;
-      final IconData icon;
-      if (rating >= pos) {
-        icon = Icons.star;
-      } else if (rating >= pos - 0.5) {
-        icon = Icons.star_half;
-      } else {
-        icon = Icons.star_border;
-      }
-      return Icon(icon, size: 14, color: Colors.white70);
-    });
   }
 }

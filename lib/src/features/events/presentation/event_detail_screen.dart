@@ -57,6 +57,10 @@ class EventDetailScreen extends ConsumerWidget {
                   label: Text(
                       'mag ${event.magnitude!.toStringAsFixed(1)}'),
                 ),
+              if (event.spectralType != null)
+                Chip(
+                  label: Text('Sp: ${event.spectralType}'),
+                ),
             ],
           ),
 

@@ -86,7 +86,7 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
      -   Screen brightness auto-reduced (via `screen_brightness` plugin or Android `WindowManager`) when Observatory Mode is active
      -   All charts, icons, and the future sky map must respect the red-only palette
      -   Persisted in `UserSettings` via Hive; quick-toggle accessible without leaving the current screen
-30.  **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
+30. ✅ **Event Detail Screen** — Tap an event card to see a full-detail view with RA/Dec, precise alt/az, duration, time until/since meridian transit, object info, and more.
 31.  **Better Visual Assets** — Custom icons / illustrations for planets, meteor showers, eclipses, ISS, comets, asteroids, and other event categories instead of generic Material icons.
 32.  ✅ **Custom Targets & Events** — Allow users to create and add their own observation targets, comets, or events to the calendar via a user-friendly dialog. Triggered from a "+" FAB button in the bottom-right corner. Features: manual RA/Dec entry, optional name/description, event type selection, date/time scheduling, and persistence via Hive. Custom entries appear alongside built-in events in the calendar view. Name lookup via SIMBAD. 
 33. **Exoplanet Transit** Add an expected transit curve - possibly using BATMAN by Laura Kreidberg. Add references to any science papers used to get this. The data needed for this (beyond the ephemeris), should come from the same source as the ephemeris, i.e., exoplanet.eu, if available. 
@@ -95,6 +95,8 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 36. **Alerts details** - Should be similar to event details - coordinates, time of event, magnitude, observability, finder chart, altitude/airmass chart, etc. Also with a "More details" link to the GCN/NOAA website. 
 37. ✅ **Finder chart constellation drawings** - currently, they are all wrong. Use the standard ones, e.g., from here: https://raw.githubusercontent.com/dieghernan/celestial_data/main/data/mw.min.geojson
 38. ✅ **The GRB and FRB alerts from GCN** have some issues. The GRB alerts come from the circulars. Can they come from the notices? The FRB alerts are clickable, but they always go to a 404 web page. 
+39. **Add way to remove custom event** from calendar
+40. **All times should be either UTC or local time** controlled from Settings. 
 
 
 ---
@@ -131,7 +133,7 @@ Phase 6 — Real-Time Transients
 
 Phase 7 — Polish & Advanced
 
-⬜ Not started
+⬜ In progress
 
 ---
 

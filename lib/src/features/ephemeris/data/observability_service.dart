@@ -54,7 +54,9 @@ class ObservabilityService {
   double _scoreMoon(AstroEvent event, DateTime dt, GeoLocation location) {
     // Moon is the target — no proximity penalty.
     if (event.category == EventCategory.eclipses ||
-        event.targetName?.toLowerCase() == 'moon') return 30;
+        event.targetName?.toLowerCase() == 'moon') {
+      return 30;
+    }
 
     final moonIllum = _ephemeris.lunarIllumination(dt);
 

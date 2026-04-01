@@ -67,12 +67,15 @@ class IssPassesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
         if (sunAlt > -6.0) continue;
 
         final dir = _azToCardinal(pass.maxAzimuthDeg);
+        final startDt = settings.useUtc ? pass.startUtc : pass.startUtc.toLocal();
+        final endDt = settings.useUtc ? pass.endUtc : pass.endUtc.toLocal();
+        final tzLabel = settings.useUtc ? ' UTC' : '';
         events.add(AstroEvent(
           id: 'iss_${pass.maxUtc.millisecondsSinceEpoch}',
           title: 'ISS Pass',
           description:
               'Max ${pass.maxElevationDeg.toStringAsFixed(0)}° toward $dir. '
-              'Visible ${_fmtTime(pass.startUtc)}–${_fmtTime(pass.endUtc)}.',
+              'Visible ${_fmtTime(startDt)}–${_fmtTime(endDt)}$tzLabel.',
           category: EventCategory.issPasses,
           dateTimeUtc: pass.maxUtc,
           endDateTimeUtc: pass.endUtc,

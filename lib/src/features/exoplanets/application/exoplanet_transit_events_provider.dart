@@ -189,7 +189,7 @@ class ExoplanetTransitEventsNotifier
             id: 'exo_${safeName}_${midUtc.millisecondsSinceEpoch}',
             title: '${planet.planetName} transit',
             description: _transitDescription(
-              planet, midUtc, ingressUtc, egressUtc,
+              planet, midUtc, ingressUtc, egressUtc, settings.useUtc,
             ),
             category: EventCategory.exoplanetTransits,
             dateTimeUtc: eventStart,
@@ -200,6 +200,7 @@ class ExoplanetTransitEventsNotifier
             raDeg: planet.raDeg,
             decDeg: planet.decDeg,
             targetName: planet.hostStar,
+            spectralType: planet.spectralType,
           ));
         }
       }
@@ -233,24 +234,24 @@ class ExoplanetTransitEventsNotifier
     DateTime midUtc,
     DateTime? ingress,
     DateTime? egress,
+    bool useUtc,
   ) {
-    final buf = StringBuffer('Transit of ${p.planetName}');
-    final sp = p.spectralType;
-    if (sp != null) {
-      buf.write(' ($sp)');
-    }
+    final buf = StringBuffer();
     if (p.transitDurationHours != null) {
       final durMin = (p.transitDurationHours! * 60).round();
-      buf.write(', duration $durMin min');
+      buf.write('Duration $durMin min.');
     } else {
-      buf.write(', duration unknown');
+      buf.write('Duration unknown.');
     }
-    buf.write('.');
-    buf.write(' Mid ${_hhmm(midUtc)}');
+    final mid = useUtc ? midUtc : midUtc.toLocal();
+    final tzLabel = useUtc ? 'UTC' : '';
+    buf.write(' Mid ${_hhmm(mid)}');
     if (egress != null) {
-      buf.write(', egress ${_hhmm(egress)}');
+      final eg = useUtc ? egress : egress.toLocal();
+      buf.write(', egress ${_hhmm(eg)}');
     }
-    buf.write(' UTC.');
+    if (tzLabel.isNotEmpty) buf.write(' $tzLabel');
+    buf.write('.');
     return buf.toString();
   }
 

@@ -145,7 +145,7 @@ class VariableStarEventsNotifier
           events.add(AstroEvent(
             id: 'var_${safeName}_${eventUtc.millisecondsSinceEpoch}',
             title: _eventTitle(star),
-            description: _eventDescription(star, eventUtc),
+            description: _eventDescription(star, eventUtc, settings.useUtc),
             category: EventCategory.variableStars,
             dateTimeUtc: eventUtc,
             altitudeDeg: starHoriz.apparentAltitudeDeg,
@@ -154,6 +154,7 @@ class VariableStarEventsNotifier
             raDeg: star.raDeg,
             decDeg: star.decDeg,
             targetName: star.common ?? star.name,
+            spectralType: star.spectralType,
           ));
         }
       }
@@ -194,27 +195,23 @@ class VariableStarEventsNotifier
     return '${star.name} $label';
   }
 
-  /// Build the event description including the star type per user request.
-  static String _eventDescription(VariableStar star, DateTime eventUtc) {
+  /// Build the event description — compact for card display.
+  /// Spectral type is omitted here (shown on the detail screen).
+  static String _eventDescription(VariableStar star, DateTime eventUtc, bool useUtc) {
     final buf = StringBuffer();
 
     // Type label is always included per user requirement.
     buf.write('${star.typeLabel} variable');
 
-    // Name and common name.
-    if (star.common != null) {
-      buf.write(' ${star.name} (${star.common})');
-    } else {
-      buf.write(' ${star.name}');
-    }
-
     if (star.isEclipsing) {
-      buf.write(' predicted primary minimum');
+      buf.write(', primary minimum');
     } else {
-      buf.write(' predicted maximum');
+      buf.write(', maximum');
     }
 
-    buf.write(' at ${_hhmm(eventUtc)} UTC');
+    final dt = useUtc ? eventUtc : eventUtc.toLocal();
+    final tzLabel = useUtc ? ' UTC' : '';
+    buf.write(' at ${_hhmm(dt)}$tzLabel');
 
     // Magnitude range.
     buf.write('. ${star.band} ${star.maxMag.toStringAsFixed(1)}');
@@ -232,11 +229,6 @@ class VariableStarEventsNotifier
     }
 
     buf.write('.');
-
-    // Spectral type.
-    if (star.spectralType != null) {
-      buf.write(' Sp: ${star.spectralType}.');
-    }
 
     // SRB note.
     if (star.note != null) {
