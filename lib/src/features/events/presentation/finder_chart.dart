@@ -18,6 +18,24 @@ final brightStarCatalogProvider = FutureProvider<List<BrightStar>>((ref) async {
   return list.map((e) => BrightStar.fromJson(e as Map<String, dynamic>)).toList();
 });
 
+/// Medium-brightness stars (5.5 < mag ≤ 7.0) in compact [ra, dec, mag] format.
+final mediumStarCatalogProvider = FutureProvider<List<List<double>>>((ref) async {
+  final raw = await rootBundle.loadString('assets/data/stars_medium.json');
+  final list = jsonDecode(raw) as List;
+  return list
+      .map((e) => (e as List).map((v) => (v as num).toDouble()).toList())
+      .toList();
+});
+
+/// Faint stars (7.0 < mag ≤ 10.0) in compact [ra, dec, mag] format.
+final deepStarCatalogProvider = FutureProvider<List<List<double>>>((ref) async {
+  final raw = await rootBundle.loadString('assets/data/stars_deep.json');
+  final list = jsonDecode(raw) as List;
+  return list
+      .map((e) => (e as List).map((v) => (v as num).toDouble()).toList())
+      .toList();
+});
+
 /// Provider that loads and caches the constellation stick-figure lines.
 final constellationLinesProvider =
     FutureProvider<List<ConstellationLines>>((ref) async {
@@ -42,13 +60,15 @@ final constellationBoundsProvider =
 
 /// Interactive finder chart widget for an astronomical event.
 ///
-/// Shows a stereographic star chart centred on the event's RA/Dec with
-/// pinch-to-zoom and pan. Black background, white stars, red crosshair
-/// at the target.
+/// Shows a stereographic star chart centred on the event's RA/Dec.
+/// When [interactive] is `false` (default) the chart is static and tapping
+/// opens a near-fullscreen view with pinch-to-zoom and pan.
+/// When [interactive] is `true` gestures are handled directly.
 class FinderChart extends ConsumerStatefulWidget {
   final AstroEvent event;
+  final bool interactive;
 
-  const FinderChart({super.key, required this.event});
+  const FinderChart({super.key, required this.event, this.interactive = false});
 
   @override
   ConsumerState<FinderChart> createState() => _FinderChartState();
@@ -62,7 +82,7 @@ class _FinderChartState extends ConsumerState<FinderChart> {
   double _panDec = 0; // pan offset in Dec degrees
   double _lastScale = 1.0;
 
-  static const double _minFov = 5.0;
+  static const double _minFov = 1.0 / 60.0; // 1 arcminute
   static const double _maxFov = 120.0;
 
   double get _targetRa => widget.event.raDeg ?? 0;
@@ -83,6 +103,8 @@ class _FinderChartState extends ConsumerState<FinderChart> {
   @override
   Widget build(BuildContext context) {
     final catalogAsync = ref.watch(brightStarCatalogProvider);
+    final mediumAsync = ref.watch(mediumStarCatalogProvider);
+    final deepAsync = ref.watch(deepStarCatalogProvider);
     final constAsync = ref.watch(constellationLinesProvider);
     final boundsAsync = ref.watch(constellationBoundsProvider);
     final event = widget.event;
@@ -118,10 +140,10 @@ class _FinderChartState extends ConsumerState<FinderChart> {
     }
 
     return GestureDetector(
-      onScaleStart: (_) {
+      onScaleStart: widget.interactive ? (_) {
         _lastScale = 1.0;
-      },
-      onScaleUpdate: (details) {
+      } : null,
+      onScaleUpdate: widget.interactive ? (details) {
         setState(() {
           // Pinch zoom.
           if (details.scale != 1.0) {
@@ -138,15 +160,16 @@ class _FinderChartState extends ConsumerState<FinderChart> {
             _panDec += details.focalPointDelta.dy * sensitivity;
           }
         });
-      },
+      } : null,
+      onTap: widget.interactive ? null : () => _openFullscreen(context),
       child: Stack(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: SizedBox(
-              height: 300,
+              height: widget.interactive ? double.infinity : 300,
               child: CustomPaint(
-                size: const Size(double.infinity, 300),
+                size: Size(double.infinity, widget.interactive ? double.infinity : 300),
                 painter: FinderChartPainter(
                   centreRa: _centreRa,
                   centreDec: _centreDec,
@@ -154,6 +177,8 @@ class _FinderChartState extends ConsumerState<FinderChart> {
                   targetDec: _targetDec,
                   fovDeg: _fov,
                   stars: stars,
+                  mediumStars: mediumAsync.value ?? [],
+                  deepStars: deepAsync.value ?? [],
                   constellations: constellations ?? [],
                   boundaries: bounds ?? [],
                   uncertainPosition: isUncertain,
@@ -164,7 +189,7 @@ class _FinderChartState extends ConsumerState<FinderChart> {
               ),
             ),
           ),
-          if (_isPanned)
+          if (_isPanned && widget.interactive)
             Positioned(
               top: 8,
               right: 8,
@@ -181,7 +206,29 @@ class _FinderChartState extends ConsumerState<FinderChart> {
                 ),
               ),
             ),
+          if (!widget.interactive)
+            Positioned(
+              bottom: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(Icons.fullscreen, color: Colors.white54, size: 20),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  void _openFullscreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _FullscreenFinderChart(event: widget.event),
       ),
     );
   }
@@ -198,6 +245,36 @@ class _FinderChartState extends ConsumerState<FinderChart> {
           message,
           style: const TextStyle(color: Colors.white54, fontSize: 14),
           textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+/// Near-fullscreen finder chart with pan/zoom enabled.
+class _FullscreenFinderChart extends StatelessWidget {
+  final AstroEvent event;
+  const _FullscreenFinderChart({required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          event.targetName ?? event.title,
+          style: const TextStyle(fontSize: 16),
+        ),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: FinderChart(event: event, interactive: true),
         ),
       ),
     );

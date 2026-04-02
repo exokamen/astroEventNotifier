@@ -14,6 +14,8 @@ class FinderChartPainter extends CustomPainter {
   final double targetDec;
   final double fovDeg;
   final List<BrightStar> stars;
+  final List<List<double>> mediumStars; // [ra, dec, mag]
+  final List<List<double>> deepStars;   // [ra, dec, mag]
   final List<ConstellationLines> constellations;
   final List<ConstellationBounds> boundaries;
   final bool uncertainPosition;
@@ -28,6 +30,8 @@ class FinderChartPainter extends CustomPainter {
     required this.targetDec,
     required this.fovDeg,
     required this.stars,
+    this.mediumStars = const [],
+    this.deepStars = const [],
     required this.constellations,
     required this.boundaries,
     this.uncertainPosition = false,
@@ -174,16 +178,27 @@ class FinderChartPainter extends CustomPainter {
   void _drawStars(Canvas canvas, double cx, double cy, double radius) {
     final starPaint = Paint()..color = Colors.white;
 
+    // Rough RA/Dec bounding box for early culling of large catalogs.
+    final halfFov = fovDeg * 0.75; // slightly oversized for safety
+    final decMin = centreDec - halfFov;
+    final decMax = centreDec + halfFov;
+    // RA range widens near poles due to cos(dec) compression.
+    final cosDec = math.cos(_deg2rad(centreDec.abs().clamp(0, 89)));
+    final raHalf = cosDec > 0.01 ? halfFov / cosDec : 180.0;
+
+    // --- Bright stars (always drawn) ---
     for (final star in stars) {
+      if (star.dec < decMin || star.dec > decMax) continue;
+      final dRa = (star.ra - centreRa + 540) % 360 - 180;
+      if (dRa.abs() > raHalf) continue;
+
       final p = _project(star.ra, star.dec);
       if (p == null) continue;
 
       final px = cx + p.dx * radius;
       final py = cy + p.dy * radius;
 
-      // Size scales inversely with magnitude.
-      // mag -1.5 → ~4px, mag 5.5 → ~0.8px
-      final r = math.max(0.8, 4.0 - (star.vmag * 0.5));
+      final r = _starRadius(star.vmag);
       canvas.drawCircle(Offset(px, py), r, starPaint);
 
       // Label bright named stars.
@@ -201,6 +216,44 @@ class FinderChartPainter extends CustomPainter {
         tp.paint(canvas, Offset(px + r + 2, py - tp.height / 2));
       }
     }
+
+    // --- Medium stars (shown when FOV ≤ 5°) ---
+    if (fovDeg <= 5.0) {
+      for (final s in mediumStars) {
+        final sRa = s[0], sDec = s[1], sMag = s[2];
+        if (sDec < decMin || sDec > decMax) continue;
+        final dRa = (sRa - centreRa + 540) % 360 - 180;
+        if (dRa.abs() > raHalf) continue;
+
+        final p = _project(sRa, sDec);
+        if (p == null) continue;
+        final px = cx + p.dx * radius;
+        final py = cy + p.dy * radius;
+        canvas.drawCircle(Offset(px, py), _starRadius(sMag), starPaint);
+      }
+    }
+
+    // --- Deep stars (shown when FOV ≤ 1°) ---
+    if (fovDeg <= 1.0) {
+      for (final s in deepStars) {
+        final sRa = s[0], sDec = s[1], sMag = s[2];
+        if (sDec < decMin || sDec > decMax) continue;
+        final dRa = (sRa - centreRa + 540) % 360 - 180;
+        if (dRa.abs() > raHalf) continue;
+
+        final p = _project(sRa, sDec);
+        if (p == null) continue;
+        final px = cx + p.dx * radius;
+        final py = cy + p.dy * radius;
+        canvas.drawCircle(Offset(px, py), _starRadius(sMag), starPaint);
+      }
+    }
+  }
+
+  /// Compute a display radius from visual magnitude.
+  /// Bright (mag -1.5) → ~5 px,  faint (mag 10) → ~0.5 px.
+  double _starRadius(double vmag) {
+    return math.max(0.5, 5.0 - vmag * 0.45);
   }
 
   void _drawTarget(Canvas canvas, double cx, double cy, double radius) {
@@ -491,7 +544,14 @@ class FinderChartPainter extends CustomPainter {
     canvas.drawLine(Offset(barX2, barY - 3), Offset(barX2, barY + 3), paint);
 
     // Label.
-    final label = scaleDeg >= 1 ? '${scaleDeg.toStringAsFixed(0)}°' : "${(scaleDeg * 60).toStringAsFixed(0)}'";
+    String label;
+    if (scaleDeg >= 1) {
+      label = '${scaleDeg.toStringAsFixed(0)}°';
+    } else if (scaleDeg >= 1 / 60) {
+      label = "${(scaleDeg * 60).toStringAsFixed(0)}'";
+    } else {
+      label = '${(scaleDeg * 3600).toStringAsFixed(0)}"';
+    }
     final tp = TextPainter(
       text: TextSpan(
         text: label,
@@ -507,9 +567,14 @@ class FinderChartPainter extends CustomPainter {
 
   /// Pick a "nice" round number for the scale bar.
   double _niceScale(double approx) {
-    const steps = [0.5, 1, 2, 5, 10, 15, 20, 30, 45];
+    // Steps from arcseconds through degrees.
+    const steps = [
+      1 / 3600, 2 / 3600, 5 / 3600,  10 / 3600, 30 / 3600,  // arcsec
+      1 / 60,   2 / 60,   5 / 60,    10 / 60,   30 / 60,     // arcmin
+      0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0,      // degrees
+    ];
     for (final s in steps) {
-      if (s >= approx * 0.5) return s.toDouble();
+      if (s >= approx * 0.5) return s;
     }
     return 45;
   }
@@ -570,6 +635,8 @@ class FinderChartPainter extends CustomPainter {
         old.targetDec != targetDec ||
         old.fovDeg != fovDeg ||
         old.stars != stars ||
+        old.mediumStars != mediumStars ||
+        old.deepStars != deepStars ||
         old.constellations != constellations ||
         old.boundaries != boundaries ||
         old.uncertainPosition != uncertainPosition ||

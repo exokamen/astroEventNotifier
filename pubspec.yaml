@@ -75,6 +75,8 @@ flutter:
     # Variable star catalog
     - assets/data/variable_stars.json
     - assets/data/bright_stars.json
+    - assets/data/stars_medium.json
+    - assets/data/stars_deep.json
     - assets/data/constellation_lines.json
     - assets/data/constellation_bounds.json
 

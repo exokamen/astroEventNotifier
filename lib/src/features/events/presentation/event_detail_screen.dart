@@ -70,7 +70,7 @@ class EventDetailScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Center(
             child: Text(
-              'Pinch to zoom · Drag to pan',
+              'Tap to expand',
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
