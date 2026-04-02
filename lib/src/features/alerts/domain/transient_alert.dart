@@ -20,6 +20,10 @@ class TransientAlert {
   /// URL to the full report (GCN circular, SWPC page, ALeRCE page).
   final String url;
 
+  /// URL to the generic mission page (e.g. GCN mission overview).
+  /// Empty for non-GCN alerts.
+  final String missionUrl;
+
   /// Apparent magnitude, if extracted. Null if unavailable.
   final double? magnitude;
 
@@ -48,6 +52,7 @@ class TransientAlert {
     required this.title,
     required this.body,
     required this.url,
+    this.missionUrl = '',
     this.magnitude,
     this.raDeg,
     this.decDeg,
@@ -65,6 +70,7 @@ class TransientAlert {
       title: title,
       body: body,
       url: url,
+      missionUrl: missionUrl,
       magnitude: magnitude,
       raDeg: raDeg,
       decDeg: decDeg,
@@ -136,6 +142,7 @@ class TransientAlert {
       title: title,
       body: body,
       url: data['url'] as String? ?? '',
+      missionUrl: data['mission_url'] as String? ?? '',
       magnitude: _parseDouble(mag),
       raDeg: _parseDouble(ra),
       decDeg: _parseDouble(dec),
@@ -151,6 +158,7 @@ class TransientAlert {
         'title': title,
         'body': body,
         'url': url,
+        if (missionUrl.isNotEmpty) 'missionUrl': missionUrl,
         if (magnitude != null) 'magnitude': magnitude,
         if (raDeg != null) 'raDeg': raDeg,
         if (decDeg != null) 'decDeg': decDeg,
@@ -171,6 +179,7 @@ class TransientAlert {
       title: json['title'] as String,
       body: json['body'] as String,
       url: json['url'] as String? ?? '',
+      missionUrl: json['missionUrl'] as String? ?? '',
       magnitude: (json['magnitude'] as num?)?.toDouble(),
       raDeg: (json['raDeg'] as num?)?.toDouble(),
       decDeg: (json['decDeg'] as num?)?.toDouble(),

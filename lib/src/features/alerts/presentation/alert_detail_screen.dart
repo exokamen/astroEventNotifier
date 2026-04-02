@@ -208,19 +208,35 @@ class AlertDetailScreen extends ConsumerWidget {
                 profile: nightProfileAsync.value!, event: syntheticEvent),
           ],
 
-          // --- External link ---
-          if (alert.url.isNotEmpty) ...[
+          // --- External links ---
+          if (alert.url.isNotEmpty || alert.missionUrl.isNotEmpty) ...[
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _openUrl(alert.url),
-                icon: const Icon(Icons.open_in_new),
-                label: Text('More details on ${_sourceName(alert)}'),
+            if (alert.url.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openUrl(alert.url),
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(alert.missionUrl.isNotEmpty
+                        ? 'View notice / report'
+                        : 'More details on ${_sourceName(alert)}'),
+                  ),
+                ),
               ),
-            ),
+            if (alert.missionUrl.isNotEmpty &&
+                alert.missionUrl != alert.url)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openUrl(alert.missionUrl),
+                  icon: const Icon(Icons.rocket_launch_outlined),
+                  label: Text('${_sourceName(alert)} mission page'),
+                ),
+              ),
           ],
 
           const SizedBox(height: 24),
