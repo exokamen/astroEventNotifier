@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../custom_targets/application/custom_targets_provider.dart';
+import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../../weather/application/weather_provider.dart';
 import '../../weather/domain/hourly_weather.dart';
@@ -20,11 +22,45 @@ class EventDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final forecastMap = ref.watch(hourlyForecastProvider).value ?? {};
     final nightProfileAsync = ref.watch(nightProfileProvider(event));
+    final useUtc = ref.watch(settingsProvider).useUtc;
 
     return Scaffold(
       appBar: AppBar(
         leading: const BackButton(),
         title: Text(event.title),
+        actions: [
+          if (event.category == EventCategory.customTargets)
+            IconButton(
+              icon: const Icon(Icons.delete),
+              tooltip: 'Delete custom event',
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Delete event?'),
+                    content: const Text(
+                        'This custom event will be permanently removed.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  ref
+                      .read(customTargetsProvider.notifier)
+                      .remove(event.id);
+                  if (context.mounted) Navigator.of(context).pop();
+                }
+              },
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -101,13 +137,11 @@ class EventDetailScreen extends ConsumerWidget {
 
           // --- Timing ---
           _SectionTitle('Timing'),
-          _DetailRow('Event time (UTC)',
-              _fmtFull(event.dateTimeUtc)),
-          _DetailRow('Event time (local)',
-              _fmtFull(event.dateTimeUtc.toLocal())),
+          _DetailRow('Event time',
+              _fmtFull(useUtc ? event.dateTimeUtc : event.dateTimeUtc.toLocal())),
           if (event.endDateTimeUtc != null) ...[
-            _DetailRow('End time (UTC)',
-                _fmtFull(event.endDateTimeUtc!)),
+            _DetailRow('End time',
+                _fmtFull(useUtc ? event.endDateTimeUtc! : event.endDateTimeUtc!.toLocal())),
             _DetailRow('Duration',
                 _fmtDuration(event.endDateTimeUtc!.difference(event.dateTimeUtc))),
           ],

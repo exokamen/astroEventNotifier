@@ -41,11 +41,7 @@ _WANTED_EVENT_TYPES = {"grb", "gw", "frb", "supernova"}
 # These carry the main Swift BAT and Fermi GBM GRB alerts which are
 # NOT available under gcn.notices.* (only gcn.classic.text.*).
 _CLASSIC_TEXT_GRB_TOPICS = [
-    "gcn.classic.text.FERMI_GBM_FLT_POS",
-    "gcn.classic.text.FERMI_GBM_GND_POS",
     "gcn.classic.text.FERMI_GBM_FIN_POS",
-    "gcn.classic.text.FERMI_GBM_SUBTHRESH",
-    "gcn.classic.text.FERMI_LAT_POS_INI",
     "gcn.classic.text.FERMI_LAT_POS_UPD",
     "gcn.classic.text.SWIFT_BAT_GRB_POS_ACK",
     "gcn.classic.text.SWIFT_BAT_TRANS",
@@ -60,6 +56,13 @@ _CLASSIC_TEXT_GRB_TOPICS = [
 # Topics whose names contain these substrings are test/simulation events
 # and should be discarded before sending to users.
 _TEST_TOPIC_FRAGMENTS = [".test.", ".test_", "_POS_TEST", "_GRB_POS_TEST"]
+
+# Fermi JSON notice substrings that produce intermediate/duplicate alerts.
+# We only want final position notices to avoid multiple alerts per GRB.
+_FERMI_INTERMEDIATE_FRAGMENTS = [
+    "fermi.gbm.alert", "fermi.gbm.flight",
+    "fermi.gbm.ground", "fermi.gbm.subthreshold",
+]
 
 # Map topic fragments to GCN mission page URLs (fallback when no specific URL found).
 _TOPIC_TO_MISSION_URL: dict[str, str] = {
@@ -333,6 +336,7 @@ def poll_gcn() -> list[dict]:
             t for t in meta.topics
             if t.startswith("gcn.notices.")
             and not any(frag in t for frag in _TEST_TOPIC_FRAGMENTS)
+            and not any(frag in t for frag in _FERMI_INTERMEDIATE_FRAGMENTS)
             and _classify_topic(t) in _WANTED_EVENT_TYPES
         )
 

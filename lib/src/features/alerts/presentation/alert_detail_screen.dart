@@ -8,6 +8,7 @@ import '../../events/domain/astro_event.dart';
 import '../../events/presentation/altitude_chart.dart';
 import '../../events/presentation/finder_chart.dart';
 import '../../location/application/location_provider.dart';
+import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../../weather/application/weather_provider.dart';
 import '../../weather/domain/hourly_weather.dart';
@@ -70,6 +71,7 @@ class AlertDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final syntheticEvent = _toAstroEvent();
+    final useUtc = ref.watch(settingsProvider).useUtc;
     final hasCoords = alert.raDeg != null && alert.decDeg != null;
     final nightProfileAsync = hasCoords
         ? ref.watch(nightProfileProvider(syntheticEvent))
@@ -182,11 +184,10 @@ class AlertDetailScreen extends ConsumerWidget {
           // --- Timing ---
           _SectionTitle('Timing'),
           if (alert.eventTime != null)
-            _DetailRow('Event detected', _fmtFull(alert.eventTime!)),
-          _DetailRow('Alert received', _fmtFull(alert.receivedAt)),
-          if (alert.eventTime != null)
-            _DetailRow('Event (local)',
-                _fmtFull(alert.eventTime!.toLocal())),
+            _DetailRow('Event detected',
+                _fmtFull(useUtc ? alert.eventTime! : alert.eventTime!.toLocal())),
+          _DetailRow('Alert received',
+              _fmtFull(useUtc ? alert.receivedAt : alert.receivedAt.toLocal())),
 
           // --- Weather ---
           if (forecastMap.isNotEmpty) ...[
