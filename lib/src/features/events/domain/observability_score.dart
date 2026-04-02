@@ -24,15 +24,21 @@ class ObservabilityScore {
         twilightScore = 0,
         cloudScore = 0;
 
+  /// Whether cloud-cover data was available.
+  bool get hasWeather => cloudScore >= 0;
+
   /// Overall score 0–100.
-  /// When cloud cover data is available and the sky is overcast (cloudScore == 0),
-  /// the total is forced to 0 — clouds block everything.
+  /// When weather is unavailable (`cloudScore == -1`), the total is computed
+  /// from altitude + moon + twilight (out of 90) and scaled to 0–100.
+  /// When the sky is fully overcast (`cloudScore == 0`), the total is 0.
   double get total {
-    final raw = altitudeScore + moonScore + twilightScore + cloudScore;
-    // cloudScore == 0 means 100% overcast → nothing is observable.
-    // cloudScore == 5 means no weather data (neutral) → don't penalise.
-    if (cloudScore == 0) return 0;
-    return raw;
+    if (!hasWeather) {
+      // No weather data — score out of 90 then scale to 100.
+      final raw = altitudeScore + moonScore + twilightScore;
+      return (raw / 90 * 100).roundToDouble();
+    }
+    if (cloudScore == 0) return 0; // 100% overcast
+    return altitudeScore + moonScore + twilightScore + cloudScore;
   }
 
   /// 0.5–5.0 star rating with half-star granularity.

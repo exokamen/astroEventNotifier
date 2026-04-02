@@ -428,7 +428,8 @@ class _ObservabilityBreakdown extends StatelessWidget {
         _ScoreRow('Altitude', score.altitudeScore, 40),
         _ScoreRow('Moon', score.moonScore, 30),
         _ScoreRow('Dark sky', score.twilightScore, 20),
-        _ScoreRow('Cloud cover', score.cloudScore, 10),
+        _ScoreRow('Cloud cover', score.cloudScore, 10,
+            unavailable: !score.hasWeather),
       ],
     );
   }
@@ -438,41 +439,48 @@ class _ScoreRow extends StatelessWidget {
   final String label;
   final double value;
   final int max;
-  const _ScoreRow(this.label, this.value, this.max);
+  final bool unavailable;
+  const _ScoreRow(this.label, this.value, this.max,
+      {this.unavailable = false});
 
   @override
   Widget build(BuildContext context) {
-    final fraction = max > 0 ? value / max : 0.0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 100,
-            child: Text(label,
-                style: const TextStyle(color: Colors.white54)),
-          ),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: fraction,
-                minHeight: 8,
-                backgroundColor: Colors.white12,
-                valueColor: AlwaysStoppedAnimation(_barColor(fraction)),
+    final fraction = (!unavailable && max > 0) ? value / max : 0.0;
+    final dimmed = unavailable;
+    return Opacity(
+      opacity: dimmed ? 0.35 : 1.0,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 100,
+              child: Text(label,
+                  style: const TextStyle(color: Colors.white54)),
+            ),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: fraction,
+                  minHeight: 8,
+                  backgroundColor: Colors.white12,
+                  valueColor: AlwaysStoppedAnimation(
+                      dimmed ? Colors.white24 : _barColor(fraction)),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 48,
-            child: Text(
-              '${value.toStringAsFixed(0)}/$max',
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 48,
+              child: Text(
+                dimmed ? 'N/A' : '${value.toStringAsFixed(0)}/$max',
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

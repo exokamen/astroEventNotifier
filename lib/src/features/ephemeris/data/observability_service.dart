@@ -119,11 +119,11 @@ class ObservabilityService {
   // ---------------------------------------------------------------------------
 
   double _scoreCloud(DateTime dt, Map<DateTime, int>? cloudByHour) {
-    if (cloudByHour == null || cloudByHour.isEmpty) return 5; // neutral
+    if (cloudByHour == null || cloudByHour.isEmpty) return -1; // unavailable
     // Look up the nearest hour.
     final key = DateTime.utc(dt.year, dt.month, dt.day, dt.hour);
     final pct = cloudByHour[key];
-    if (pct == null) return 5; // no data for this hour
+    if (pct == null) return -1; // no data for this hour
     return ((1 - pct / 100) * 10).roundToDouble();
   }
 }
