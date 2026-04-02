@@ -106,13 +106,15 @@ class TransientAlert {
 
     // Build title
     String title;
-    if (data.containsKey('subject') && (data['subject'] as String).isNotEmpty) {
-      title = data['subject'] as String;
-    } else if (data.containsKey('flare_class') &&
-        (data['flare_class'] as String).isNotEmpty) {
-      title = 'Solar Flare: ${data['flare_class']}-class';
-    } else if (data.containsKey('name') && (data['name'] as String).isNotEmpty) {
-      title = data['name'] as String;
+    final subject = data['subject'];
+    final flareClass = data['flare_class'];
+    final name = data['name'];
+    if (subject is String && subject.isNotEmpty) {
+      title = subject;
+    } else if (flareClass is String && flareClass.isNotEmpty) {
+      title = 'Solar Flare: $flareClass-class';
+    } else if (name is String && name.isNotEmpty) {
+      title = name;
     } else if (data.containsKey('kp_index')) {
       title = 'Geomagnetic Storm: Kp ${data['kp_index']}';
     } else {
@@ -170,22 +172,23 @@ class TransientAlert {
 
   factory TransientAlert.fromJson(Map<String, dynamic> json) {
     return TransientAlert(
-      id: json['id'] as String,
-      source: json['source'] as String,
+      id: json['id'] as String? ?? '',
+      source: json['source'] as String? ?? '',
       alertType: AlertType.values.firstWhere(
         (t) => t.name == json['alertType'],
         orElse: () => AlertType.grb,
       ),
-      title: json['title'] as String,
-      body: json['body'] as String,
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
       url: json['url'] as String? ?? '',
       missionUrl: json['missionUrl'] as String? ?? '',
       magnitude: (json['magnitude'] as num?)?.toDouble(),
       raDeg: (json['raDeg'] as num?)?.toDouble(),
       decDeg: (json['decDeg'] as num?)?.toDouble(),
-      receivedAt: DateTime.parse(json['receivedAt'] as String),
+      receivedAt: DateTime.tryParse(json['receivedAt'] as String? ?? '') ??
+          DateTime.now().toUtc(),
       eventTime: json['eventTime'] != null
-          ? DateTime.tryParse(json['eventTime'] as String)
+          ? DateTime.tryParse(json['eventTime'].toString())
           : null,
       read: (json['read'] as bool?) ?? false,
       favorited: (json['favorited'] as bool?) ?? false,
