@@ -176,36 +176,65 @@ class FinderChartPainter extends CustomPainter {
   }
 
   void _drawStars(Canvas canvas, double cx, double cy, double radius) {
-    final starPaint = Paint()..color = Colors.white;
+    // ── Continuous magnitude limit based on FOV ──
+    // Stars fade in gradually as you zoom in, rather than popping abruptly.
+    final double magLim;
+    if (fovDeg >= 8) {
+      magLim = 6.0;
+    } else if (fovDeg <= 0.3) {
+      magLim = 10.5;
+    } else {
+      // Log-linear interpolation: 8° → mag 6.0,  0.3° → mag 10.5
+      final logFov = math.log(fovDeg);
+      final t = (logFov - math.log(8)) / (math.log(0.3) - math.log(8));
+      magLim = 6.0 + t * 4.5;
+    }
+    final fadeStart = magLim - 1.0; // stars within 1 mag of limit fade in
 
-    // Rough RA/Dec bounding box for early culling of large catalogs.
-    final halfFov = fovDeg * 0.75; // slightly oversized for safety
-    final decMin = centreDec - halfFov;
-    final decMax = centreDec + halfFov;
-    // RA range widens near poles due to cos(dec) compression.
+    // ── Bounding box: account for rectangular canvas aspect ratio ──
+    final margin = 1.15;
+    final halfDecDeg = fovDeg / 2 * (cy / radius) * margin;
+    final halfRaDeg = fovDeg / 2 * (cx / radius) * margin;
+    final decMin = centreDec - halfDecDeg;
+    final decMax = centreDec + halfDecDeg;
     final cosDec = math.cos(_deg2rad(centreDec.abs().clamp(0, 89)));
-    final raHalf = cosDec > 0.01 ? halfFov / cosDec : 180.0;
+    final raHalf = cosDec > 0.01 ? halfRaDeg / cosDec : 180.0;
 
-    // --- Bright stars (always drawn) ---
-    for (final star in stars) {
-      if (star.dec < decMin || star.dec > decMax) continue;
-      final dRa = (star.ra - centreRa + 540) % 360 - 180;
-      if (dRa.abs() > raHalf) continue;
+    // ── FOV-adaptive star sizing ──
+    // Smaller dots when zoomed out, larger when zoomed in.
+    final zoomFactor =
+        math.pow(40.0 / fovDeg, 0.25).clamp(0.5, 2.0) as double;
 
-      final p = _project(star.ra, star.dec);
-      if (p == null) continue;
+    final fullPaint = Paint()..color = Colors.white;
 
+    // ── Common draw helper ──
+    void plotStar(double ra, double dec, double vmag, {String? name}) {
+      if (vmag > magLim) return;
+      if (dec < decMin || dec > decMax) return;
+      final dRa = (ra - centreRa + 540) % 360 - 180;
+      if (dRa.abs() > raHalf) return;
+
+      final p = _project(ra, dec);
+      if (p == null) return;
       final px = cx + p.dx * radius;
       final py = cy + p.dy * radius;
 
-      final r = _starRadius(star.vmag);
-      canvas.drawCircle(Offset(px, py), r, starPaint);
+      final r = math.max(0.4, (3.5 - vmag * 0.3) * zoomFactor);
+
+      if (vmag > fadeStart) {
+        final opacity = (magLim - vmag).clamp(0.0, 1.0);
+        canvas.drawCircle(
+            Offset(px, py), r,
+            Paint()..color = Colors.white.withValues(alpha: opacity));
+      } else {
+        canvas.drawCircle(Offset(px, py), r, fullPaint);
+      }
 
       // Label bright named stars.
-      if (star.name.isNotEmpty && star.vmag <= 2.0) {
+      if (name != null && name.isNotEmpty && vmag <= 2.0) {
         final tp = TextPainter(
           text: TextSpan(
-            text: star.name,
+            text: name,
             style: const TextStyle(
               color: Colors.white54,
               fontSize: 9,
@@ -217,43 +246,24 @@ class FinderChartPainter extends CustomPainter {
       }
     }
 
-    // --- Medium stars (shown when FOV ≤ 5°) ---
-    if (fovDeg <= 5.0) {
+    // ── Bright stars (always eligible) ──
+    for (final star in stars) {
+      plotStar(star.ra, star.dec, star.vmag, name: star.name);
+    }
+
+    // ── Medium stars (only if mag limit reaches into their range) ──
+    if (magLim > 5.5) {
       for (final s in mediumStars) {
-        final sRa = s[0], sDec = s[1], sMag = s[2];
-        if (sDec < decMin || sDec > decMax) continue;
-        final dRa = (sRa - centreRa + 540) % 360 - 180;
-        if (dRa.abs() > raHalf) continue;
-
-        final p = _project(sRa, sDec);
-        if (p == null) continue;
-        final px = cx + p.dx * radius;
-        final py = cy + p.dy * radius;
-        canvas.drawCircle(Offset(px, py), _starRadius(sMag), starPaint);
+        plotStar(s[0], s[1], s[2]);
       }
     }
 
-    // --- Deep stars (shown when FOV ≤ 1°) ---
-    if (fovDeg <= 1.0) {
+    // ── Deep stars (only if mag limit reaches into their range) ──
+    if (magLim > 7.0) {
       for (final s in deepStars) {
-        final sRa = s[0], sDec = s[1], sMag = s[2];
-        if (sDec < decMin || sDec > decMax) continue;
-        final dRa = (sRa - centreRa + 540) % 360 - 180;
-        if (dRa.abs() > raHalf) continue;
-
-        final p = _project(sRa, sDec);
-        if (p == null) continue;
-        final px = cx + p.dx * radius;
-        final py = cy + p.dy * radius;
-        canvas.drawCircle(Offset(px, py), _starRadius(sMag), starPaint);
+        plotStar(s[0], s[1], s[2]);
       }
     }
-  }
-
-  /// Compute a display radius from visual magnitude.
-  /// Bright (mag -1.5) → ~5 px,  faint (mag 10) → ~0.5 px.
-  double _starRadius(double vmag) {
-    return math.max(0.5, 5.0 - vmag * 0.45);
   }
 
   void _drawTarget(Canvas canvas, double cx, double cy, double radius) {

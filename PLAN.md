@@ -102,6 +102,7 @@ StarGAZER (GCN Alerts, Zenith Events & Reminders) — a notification-first astro
 43. **The GCN alerts** still lead to the generic mission page, not to the notice page. This is still useful, but there should also be a link to the actual Notice (or Circular, if we ever use those again).  
 44. ✅ **Finder charts** should contain way more stars. The brightest stars (down to mag 5) should be visible at any magnification. Fainter stars (down to mag 7) should be only visible if magnification is between 1-5 degrees. If the scale is less than 1 degree, we should be able to see stars down to mag 10. The size of the star should be representative of its brightness. Max zoom should be 1'. — Hipparcos catalog: 2,848 bright (≤5.5, always shown), 12,689 medium (5.5–7, shown at FOV≤5°), 92,346 deep (7–10, shown at FOV≤1°). Max zoom now 1 arcminute. Star radii scaled by magnitude. RA/Dec bounding-box pre-filter for performance. Scale bar supports arcsecond labels.
 45. **Weather in the event details** - where did it go? No longer visible? 
+46. **Firebase security rules** — make sure your frontend only has read access to the alert data, and your backend uses a service account key (stored as a GitHub Actions secret) for write access. Don't expose write credentials in the frontend.
 
 
 ---
