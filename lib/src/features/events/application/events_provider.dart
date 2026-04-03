@@ -113,10 +113,8 @@ class UpcomingEventsNotifier
 
     // Merge and filter by user-enabled categories.
     final selectedDate = ref.watch(selectedDateProvider);
-    final todayUtc = DateTime.now().toUtc();
-    final isToday = selectedDate.year == todayUtc.year &&
-        selectedDate.month == todayUtc.month &&
-        selectedDate.day == todayUtc.day;
+    final todayDate = SelectedDateNotifier.today(settings.useUtc);
+    final isToday = selectedDate == todayDate;
     final enabledCategories = settings.enabledCategories;
     var filtered = <AstroEvent>[
       ...meteorEvents,

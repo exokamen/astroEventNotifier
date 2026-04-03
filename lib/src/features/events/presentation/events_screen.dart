@@ -15,29 +15,52 @@ import '../domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
 import '../../custom_targets/presentation/add_custom_target_dialog.dart';
 
-class EventsScreen extends ConsumerWidget {
+class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key});
 
+  @override
+  ConsumerState<EventsScreen> createState() => _EventsScreenState();
+}
+
+class _EventsScreenState extends ConsumerState<EventsScreen>
+    with WidgetsBindingObserver {
   static const _months = [
     '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(selectedDateProvider.notifier).tick();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final eventsAsync = ref.watch(upcomingEventsProvider);
     final locationAsync = ref.watch(locationProvider);
     final useUtc = ref.watch(settingsProvider).useUtc;
     final selectedDate = ref.watch(selectedDateProvider);
-    final todayUtc = DateTime.now().toUtc();
-    final isToday = selectedDate.year == todayUtc.year &&
-        selectedDate.month == todayUtc.month &&
-        selectedDate.day == todayUtc.day;
+    final todayDate = SelectedDateNotifier.today(useUtc);
+    final isToday = selectedDate == todayDate;
 
     return Scaffold(
       appBar: AppBar(
         title: GestureDetector(
-          onTap: () => _pickDate(context, ref, selectedDate),
+          onTap: () => _pickDate(context, selectedDate),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -59,9 +82,7 @@ class EventsScreen extends ConsumerWidget {
               icon: const Icon(Icons.today),
               tooltip: 'Back to today',
               onPressed: () {
-                final now = DateTime.now().toUtc();
-                ref.read(selectedDateProvider.notifier).select(
-                    DateTime.utc(now.year, now.month, now.day));
+                ref.read(selectedDateProvider.notifier).goToToday();
               },
             ),
           IconButton(
@@ -151,7 +172,6 @@ class EventsScreen extends ConsumerWidget {
 
   Future<void> _pickDate(
     BuildContext context,
-    WidgetRef ref,
     DateTime current,
   ) async {
     final picked = await showDatePicker(
