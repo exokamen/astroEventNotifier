@@ -10,9 +10,16 @@ class AlertRepository {
   static const String _key = 'alerts';
   static const int _maxAlerts = 2000;
 
-  final Box _box;
+  Box _box;
 
   AlertRepository(this._box);
+
+  /// Close and reopen the box so the main isolate picks up writes
+  /// made by the background FCM handler (which runs in a separate isolate).
+  Future<void> reopenBox() async {
+    if (_box.isOpen) await _box.close();
+    _box = await Hive.openBox(boxName);
+  }
 
   /// Load all persisted alerts, newest first.
   List<TransientAlert> loadAll() {

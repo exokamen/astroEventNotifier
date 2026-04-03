@@ -163,8 +163,12 @@ class AlertsNotifier extends Notifier<List<TransientAlert>> {
   }
 
   /// Reload alerts from storage.
-  void reload() {
+  ///
+  /// Reopens the Hive box first so the main isolate sees alerts persisted
+  /// by the background FCM handler (which runs in a separate isolate).
+  Future<void> reload() async {
     final repo = ref.read(alertRepositoryProvider);
+    await repo.reopenBox();
     final settings = ref.read(settingsProvider);
     state = _applyMagnitudeFilter(
         repo.loadAll(), settings.alertMagnitudeThreshold);
