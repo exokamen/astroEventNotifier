@@ -7,31 +7,42 @@ import '../domain/transit_curve_model.dart';
 
 /// Renders an exoplanet transit light curve using [TransitCurveModel].
 ///
-/// X-axis: time from mid-transit (hours).
+/// X-axis: clock time (UTC or local).
 /// Y-axis: relative flux (1.0 at out-of-transit, dip during transit).
 class TransitCurveChart extends StatelessWidget {
   final TransitCurveModel model;
+  final DateTime midTransitUtc;
+  final bool useUtc;
 
-  const TransitCurveChart({super.key, required this.model});
+  const TransitCurveChart({
+    super.key,
+    required this.model,
+    required this.midTransitUtc,
+    required this.useUtc,
+  });
 
   @override
   Widget build(BuildContext context) {
     final curve = model.computeCurve(nPoints: 400);
     if (curve.isEmpty) return const SizedBox.shrink();
 
-    final spots = curve.map((pt) => FlSpot(pt.$1, pt.$2)).toList();
+    // Convert hours-from-mid to millisecondsSinceEpoch for the x-axis.
+    final midMs = midTransitUtc.millisecondsSinceEpoch.toDouble();
+    final spots = curve
+        .map((pt) => FlSpot(midMs + pt.$1 * 3600000.0, pt.$2))
+        .toList();
 
     // Determine axis ranges.
-    final minFlux =
-        curve.map((pt) => pt.$2).reduce(math.min);
+    final minFlux = curve.map((pt) => pt.$2).reduce(math.min);
     final depth = 1.0 - minFlux;
 
     // Y-axis: pad above 1.0 and below minimum.
     final yMin = (minFlux - depth * 0.3).clamp(0.0, 1.0);
     final yMax = 1.0 + depth * 0.15;
 
-    final xMin = curve.first.$1;
-    final xMax = curve.last.$1;
+    final xMin = spots.first.x;
+    final xMax = spots.last.x;
+    final xRange = xMax - xMin;
 
     // Depth annotation.
     final depthPpm = model.transitDepthPpm;
@@ -39,6 +50,8 @@ class TransitCurveChart extends StatelessWidget {
     final depthText = depthPpm >= 1000
         ? '${depthPct.toStringAsFixed(2)}%'
         : '${depthPpm.toStringAsFixed(0)} ppm';
+
+    final tzLabel = useUtc ? 'UTC' : 'Local';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +89,7 @@ class TransitCurveChart extends StatelessWidget {
                   drawVerticalLine: true,
                   drawHorizontalLine: true,
                   horizontalInterval: _yInterval(depth),
-                  verticalInterval: _xInterval(xMax - xMin),
+                  verticalInterval: _xIntervalMs(xRange),
                   getDrawingHorizontalLine: (_) => FlLine(
                     color: Colors.white10,
                     strokeWidth: 0.5,
@@ -92,20 +105,21 @@ class TransitCurveChart extends StatelessWidget {
                   rightTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false)),
                   bottomTitles: AxisTitles(
-                    axisNameWidget: const Text(
-                      'Hours from mid-transit',
-                      style: TextStyle(color: Colors.white38, fontSize: 10),
+                    axisNameWidget: Text(
+                      'Time ($tzLabel)',
+                      style:
+                          const TextStyle(color: Colors.white38, fontSize: 10),
                     ),
                     sideTitles: SideTitles(
                       showTitles: true,
-                      interval: _xInterval(xMax - xMin),
+                      interval: _xIntervalMs(xRange),
                       reservedSize: 22,
                       getTitlesWidget: (value, meta) {
                         if (value == meta.min || value == meta.max) {
                           return const SizedBox.shrink();
                         }
                         return Text(
-                          value.toStringAsFixed(1),
+                          _msToTimeLabel(value),
                           style: const TextStyle(
                               color: Colors.white38, fontSize: 10),
                         );
@@ -153,7 +167,7 @@ class TransitCurveChart extends StatelessWidget {
                   verticalLines: [
                     // Mid-transit marker.
                     VerticalLine(
-                      x: 0,
+                      x: midMs,
                       color: Colors.amber.withAlpha(100),
                       strokeWidth: 1,
                       dashArray: [4, 4],
@@ -181,7 +195,7 @@ class TransitCurveChart extends StatelessWidget {
                     getTooltipItems: (spots) => spots
                         .map(
                           (s) => LineTooltipItem(
-                            't=${s.x.toStringAsFixed(2)}h\nF=${s.y.toStringAsFixed(5)}',
+                            '${_msToTimeLabel(s.x)}\nF=${s.y.toStringAsFixed(5)}',
                             const TextStyle(
                                 color: Colors.white, fontSize: 10),
                           ),
@@ -197,7 +211,7 @@ class TransitCurveChart extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Mandel & Agol (2002) · Claret & Bloemen (2011) · exoplanet.eu',
+            'Mandel & Agol (2002) · Claret & Bloemen (2011) · exoplanet.eu · NASA Exoplanet Archive',
             style: TextStyle(
               color: Colors.white.withAlpha(60),
               fontSize: 9,
@@ -209,11 +223,24 @@ class TransitCurveChart extends StatelessWidget {
     );
   }
 
-  double _xInterval(double range) {
-    if (range <= 2) return 0.5;
-    if (range <= 6) return 1.0;
-    if (range <= 12) return 2.0;
-    return 4.0;
+  String _msToTimeLabel(double ms) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(
+      ms.round(),
+      isUtc: true,
+    );
+    final display = useUtc ? dt : dt.toLocal();
+    final h = display.hour.toString().padLeft(2, '0');
+    final m = display.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  /// X-axis interval in milliseconds based on the total range in ms.
+  double _xIntervalMs(double rangeMs) {
+    final rangeHours = rangeMs / 3600000.0;
+    if (rangeHours <= 2) return 1800000; // 30 min
+    if (rangeHours <= 6) return 3600000; // 1 hour
+    if (rangeHours <= 12) return 7200000; // 2 hours
+    return 14400000; // 4 hours
   }
 
   double _yInterval(double depth) {

@@ -113,7 +113,7 @@ class EventDetailScreen extends ConsumerWidget {
 
           // --- Transit light curve (exoplanet transits only) ---
           if (event.category == EventCategory.exoplanetTransits)
-            _TransitSection(event: event),
+            _TransitSection(event: event, useUtc: useUtc),
 
           const SizedBox(height: 16),
           const Divider(),
@@ -505,7 +505,8 @@ class _ScoreRow extends StatelessWidget {
 
 class _TransitSection extends StatelessWidget {
   final AstroEvent event;
-  const _TransitSection({required this.event});
+  final bool useUtc;
+  const _TransitSection({required this.event, required this.useUtc});
 
   @override
   Widget build(BuildContext context) {
@@ -522,12 +523,16 @@ class _TransitSection extends StatelessWidget {
     final bParam = (data['impactParameter'] as num?)?.toDouble();
     final teff = (data['starTeffK'] as num?)?.toDouble();
     final period = (data['periodDays'] as num?)?.toDouble();
-    final euUrl = data['exoplanetEuUrl'] as String?;
+    final archiveUrl = data['archiveUrl'] as String?;
+    final midMsEpoch = data['midTransitUtcMs'] as int?;
+    final midTransitUtc = midMsEpoch != null
+        ? DateTime.fromMillisecondsSinceEpoch(midMsEpoch, isUtc: true)
+        : null;
 
     // Build the transit curve model if parameters are available.
     TransitCurveModel? model;
     if (hasCurve && rpRjup != null && rsRsun != null && incDeg != null && aAu != null && period != null) {
-      model = TransitCurveModel.fromPhysical(
+      final candidate = TransitCurveModel.fromPhysical(
         planetRadiusRjup: rpRjup,
         starRadiusRsun: rsRsun,
         inclinationDeg: incDeg,
@@ -536,7 +541,9 @@ class _TransitSection extends StatelessWidget {
         starTeffK: teff,
         ecc: ecc,
         omegaDeg: wDeg,
+        impactParameter: bParam,
       );
+      if (candidate.isValid) model = candidate;
     }
 
     return Column(
@@ -546,8 +553,18 @@ class _TransitSection extends StatelessWidget {
         const Divider(),
 
         // --- Transit light curve ---
-        if (model != null)
-          TransitCurveChart(model: model)
+        if (model != null && midTransitUtc != null)
+          TransitCurveChart(
+            model: model,
+            midTransitUtc: midTransitUtc,
+            useUtc: useUtc,
+          )
+        else if (model != null)
+          TransitCurveChart(
+            model: model,
+            midTransitUtc: event.dateTimeUtc,
+            useUtc: useUtc,
+          )
         else
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -600,20 +617,20 @@ class _TransitSection extends StatelessWidget {
         if (period != null)
           _DetailRow('Orbital period', '${period.toStringAsFixed(6)} d'),
 
-        // --- exoplanet.eu link ---
-        if (euUrl != null) ...[
+        // --- NASA Exoplanet Archive link ---
+        if (archiveUrl != null) ...[
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
               icon: const Icon(Icons.open_in_new, size: 16),
-              label: const Text('View on exoplanet.eu'),
+              label: const Text('View on NASA Exoplanet Archive'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.cyanAccent,
                 side: const BorderSide(color: Colors.cyanAccent, width: 0.5),
               ),
               onPressed: () => launchUrl(
-                Uri.parse(euUrl),
+                Uri.parse(archiveUrl),
                 mode: LaunchMode.externalApplication,
               ),
             ),

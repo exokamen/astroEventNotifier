@@ -77,11 +77,9 @@ class ExoplanetTarget {
     this.starTeffK,
   });
 
-  /// URL to the exoplanet.eu catalog page for this planet.
-  String get exoplanetEuUrl {
-    final slug = planetName.toLowerCase().replaceAll(' ', '_');
-    return 'https://exoplanet.eu/catalog/$slug/';
-  }
+  /// URL to the NASA Exoplanet Archive overview page for this planet.
+  String get archiveUrl =>
+      'https://exoplanetarchive.ipac.caltech.edu/overview/${Uri.encodeComponent(planetName)}';
 
   /// Whether all required parameters for computing a transit light curve
   /// are available (planet radius, star radius, inclination).

@@ -36,7 +36,7 @@ OUT_PATH = PROJECT_ROOT / "assets" / "data" / "exoplanet_transits.json"
 # ---------------------------------------------------------------------------
 # Filtering thresholds
 # ---------------------------------------------------------------------------
-MAX_VMAG = 10.0  # host-star V magnitude limit
+MAX_VMAG = 12.5  # host-star V magnitude limit
 
 
 def _float_or_none(val: str) -> float | None:

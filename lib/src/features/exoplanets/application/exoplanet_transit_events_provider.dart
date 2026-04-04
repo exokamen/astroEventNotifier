@@ -191,7 +191,8 @@ class ExoplanetTransitEventsNotifier
             'planetName': planet.planetName,
             'hostStar': planet.hostStar,
             'periodDays': planet.periodDays,
-            'exoplanetEuUrl': planet.exoplanetEuUrl,
+            'archiveUrl': planet.archiveUrl,
+            'midTransitUtcMs': midUtc.millisecondsSinceEpoch,
             if (planet.planetRadiusRjup != null)
               'planetRadiusRjup': planet.planetRadiusRjup,
             if (planet.starRadiusRsun != null)

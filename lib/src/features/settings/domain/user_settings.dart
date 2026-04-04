@@ -72,7 +72,7 @@ class UserSettings {
     this.notificationLeadMinutes = const [60, 15],
     this.minimumAltitude = 10.0,
     this.limitingMagnitude = 6.0,
-    this.exoplanetMaxMagnitude = 10.0,
+    this.exoplanetMaxMagnitude = 12.5,
     this.useUtc = false,
     this.notificationsEnabled = true,
     this.allowMobileData = false,
@@ -189,7 +189,7 @@ class UserSettings {
       limitingMagnitude:
           (json['limitingMagnitude'] as num?)?.toDouble() ?? 6.0,
       exoplanetMaxMagnitude:
-          (json['exoplanetMaxMagnitude'] as num?)?.toDouble() ?? 10.0,
+          (json['exoplanetMaxMagnitude'] as num?)?.toDouble() ?? 12.5,
       useUtc: (json['useUtc'] as bool?) ?? false,
       notificationsEnabled: (json['notificationsEnabled'] as bool?) ?? true,
       allowMobileData: (json['allowMobileData'] as bool?) ?? false,
