@@ -161,7 +161,7 @@ def main() -> None:
     }
 
     with open(OUT_PATH, "w", encoding="utf-8") as f:
-        json.dump(output, f, indent=2, ensure_ascii=False)
+        json.dump(output, f, separators=(',', ':'), ensure_ascii=False)
 
     print(f"Wrote {len(planets)} planets to {OUT_PATH}")
 
