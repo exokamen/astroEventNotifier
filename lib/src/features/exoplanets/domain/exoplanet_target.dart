@@ -31,6 +31,32 @@ class ExoplanetTarget {
   /// MK spectral type of the host star, e.g. "K3V", or null if unknown.
   final String? spectralType;
 
+  // --- Transit-curve parameters (all nullable) ---
+
+  /// Planet radius in Jupiter radii.
+  final double? planetRadiusRjup;
+
+  /// Star radius in solar radii.
+  final double? starRadiusRsun;
+
+  /// Orbital inclination in degrees.
+  final double? inclinationDeg;
+
+  /// Semi-major axis in AU.
+  final double? semiMajorAxisAu;
+
+  /// Orbital eccentricity.
+  final double? eccentricity;
+
+  /// Argument of periastron (omega) in degrees.
+  final double? omegaDeg;
+
+  /// Transit impact parameter.
+  final double? impactParameter;
+
+  /// Stellar effective temperature in Kelvin.
+  final double? starTeffK;
+
   const ExoplanetTarget({
     required this.planetName,
     required this.hostStar,
@@ -41,7 +67,28 @@ class ExoplanetTarget {
     required this.raDeg,
     required this.decDeg,
     required this.spectralType,
+    this.planetRadiusRjup,
+    this.starRadiusRsun,
+    this.inclinationDeg,
+    this.semiMajorAxisAu,
+    this.eccentricity,
+    this.omegaDeg,
+    this.impactParameter,
+    this.starTeffK,
   });
+
+  /// URL to the exoplanet.eu catalog page for this planet.
+  String get exoplanetEuUrl {
+    final slug = planetName.toLowerCase().replaceAll(' ', '_');
+    return 'https://exoplanet.eu/catalog/$slug/';
+  }
+
+  /// Whether all required parameters for computing a transit light curve
+  /// are available (planet radius, star radius, inclination).
+  bool get hasTransitCurveParams =>
+      planetRadiusRjup != null &&
+      starRadiusRsun != null &&
+      inclinationDeg != null;
 
   factory ExoplanetTarget.fromJson(Map<String, dynamic> json) {
     return ExoplanetTarget(
@@ -54,6 +101,14 @@ class ExoplanetTarget {
       raDeg: (json['ra'] as num).toDouble(),
       decDeg: (json['dec'] as num).toDouble(),
       spectralType: json['sp'] as String?,
+      planetRadiusRjup: (json['rp'] as num?)?.toDouble(),
+      starRadiusRsun: (json['rs'] as num?)?.toDouble(),
+      inclinationDeg: (json['inc'] as num?)?.toDouble(),
+      semiMajorAxisAu: (json['a'] as num?)?.toDouble(),
+      eccentricity: (json['ecc'] as num?)?.toDouble(),
+      omegaDeg: (json['w'] as num?)?.toDouble(),
+      impactParameter: (json['b'] as num?)?.toDouble(),
+      starTeffK: (json['teff'] as num?)?.toDouble(),
     );
   }
 }

@@ -185,6 +185,32 @@ class ExoplanetTransitEventsNotifier
               .replaceAll('/', '_')
               .replaceAll(' ', '_');
 
+          // Build extraData map with transit-curve parameters for the
+          // event detail screen.
+          final extraData = <String, dynamic>{
+            'planetName': planet.planetName,
+            'hostStar': planet.hostStar,
+            'periodDays': planet.periodDays,
+            'exoplanetEuUrl': planet.exoplanetEuUrl,
+            if (planet.planetRadiusRjup != null)
+              'planetRadiusRjup': planet.planetRadiusRjup,
+            if (planet.starRadiusRsun != null)
+              'starRadiusRsun': planet.starRadiusRsun,
+            if (planet.inclinationDeg != null)
+              'inclinationDeg': planet.inclinationDeg,
+            if (planet.semiMajorAxisAu != null)
+              'semiMajorAxisAu': planet.semiMajorAxisAu,
+            if (planet.eccentricity != null)
+              'eccentricity': planet.eccentricity,
+            if (planet.omegaDeg != null)
+              'omegaDeg': planet.omegaDeg,
+            if (planet.impactParameter != null)
+              'impactParameter': planet.impactParameter,
+            if (planet.starTeffK != null)
+              'starTeffK': planet.starTeffK,
+            'hasTransitCurveParams': planet.hasTransitCurveParams,
+          };
+
           events.add(AstroEvent(
             id: 'exo_${safeName}_${midUtc.millisecondsSinceEpoch}',
             title: '${planet.planetName} transit',
@@ -201,6 +227,7 @@ class ExoplanetTransitEventsNotifier
             decDeg: planet.decDeg,
             targetName: planet.hostStar,
             spectralType: planet.spectralType,
+            extraData: extraData,
           ));
         }
       }

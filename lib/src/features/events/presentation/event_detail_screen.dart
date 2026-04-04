@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../custom_targets/application/custom_targets_provider.dart';
+import '../../exoplanets/domain/transit_curve_model.dart';
+import '../../exoplanets/presentation/transit_curve_chart.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../../weather/application/weather_provider.dart';
@@ -107,6 +110,10 @@ class EventDetailScreen extends ConsumerWidget {
             event.description,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+
+          // --- Transit light curve (exoplanet transits only) ---
+          if (event.category == EventCategory.exoplanetTransits)
+            _TransitSection(event: event),
 
           const SizedBox(height: 16),
           const Divider(),
@@ -489,5 +496,130 @@ class _ScoreRow extends StatelessWidget {
     if (fraction >= 0.75) return Colors.green;
     if (fraction >= 0.45) return Colors.amber;
     return Colors.redAccent;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Exoplanet transit section: light curve, parameters, exoplanet.eu link
+// ---------------------------------------------------------------------------
+
+class _TransitSection extends StatelessWidget {
+  final AstroEvent event;
+  const _TransitSection({required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    final data = event.extraData;
+    if (data == null) return const SizedBox.shrink();
+
+    final hasCurve = data['hasTransitCurveParams'] == true;
+    final rpRjup = (data['planetRadiusRjup'] as num?)?.toDouble();
+    final rsRsun = (data['starRadiusRsun'] as num?)?.toDouble();
+    final incDeg = (data['inclinationDeg'] as num?)?.toDouble();
+    final aAu = (data['semiMajorAxisAu'] as num?)?.toDouble();
+    final ecc = (data['eccentricity'] as num?)?.toDouble() ?? 0.0;
+    final wDeg = (data['omegaDeg'] as num?)?.toDouble();
+    final bParam = (data['impactParameter'] as num?)?.toDouble();
+    final teff = (data['starTeffK'] as num?)?.toDouble();
+    final period = (data['periodDays'] as num?)?.toDouble();
+    final euUrl = data['exoplanetEuUrl'] as String?;
+
+    // Build the transit curve model if parameters are available.
+    TransitCurveModel? model;
+    if (hasCurve && rpRjup != null && rsRsun != null && incDeg != null && aAu != null && period != null) {
+      model = TransitCurveModel.fromPhysical(
+        planetRadiusRjup: rpRjup,
+        starRadiusRsun: rsRsun,
+        inclinationDeg: incDeg,
+        semiMajorAxisAu: aAu,
+        periodDays: period,
+        starTeffK: teff,
+        ecc: ecc,
+        omegaDeg: wDeg,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        const Divider(),
+
+        // --- Transit light curve ---
+        if (model != null)
+          TransitCurveChart(model: model)
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Insufficient data for transit curve '
+              '(need planet radius, star radius, inclination).',
+              style: TextStyle(color: Colors.white.withAlpha(100), fontSize: 12),
+            ),
+          ),
+
+        const SizedBox(height: 8),
+        const Divider(),
+
+        // --- Transit Parameters ---
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(
+            'Transit Parameters',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: Colors.white70),
+          ),
+        ),
+        if (model != null) ...[
+          _DetailRow('Rp/Rs', model.rpRs.toStringAsFixed(4)),
+          _DetailRow('Transit depth', '${model.transitDepthPpm.toStringAsFixed(0)} ppm '
+              '(${(model.transitDepthPpm / 1e4).toStringAsFixed(3)}%)'),
+          _DetailRow('a/Rs', model.aRs.toStringAsFixed(2)),
+        ],
+        if (rpRjup != null) ...[
+          _DetailRow('Planet radius',
+              '${rpRjup.toStringAsFixed(3)} R\u2C7C  '
+              '(${(rpRjup * 11.209).toStringAsFixed(2)} R\u2295)'),
+        ],
+        if (rsRsun != null)
+          _DetailRow('Star radius', '${rsRsun.toStringAsFixed(3)} R\u2609'),
+        if (incDeg != null)
+          _DetailRow('Inclination', '${incDeg.toStringAsFixed(2)}°'),
+        if (bParam != null)
+          _DetailRow('Impact param', bParam.toStringAsFixed(3)),
+        if (aAu != null)
+          _DetailRow('Semi-major axis', '${aAu.toStringAsFixed(5)} AU'),
+        if (ecc > 0.0)
+          _DetailRow('Eccentricity', ecc.toStringAsFixed(4)),
+        if (wDeg != null && ecc > 0.001)
+          _DetailRow('ω (arg. periastron)', '${wDeg.toStringAsFixed(1)}°'),
+        if (teff != null)
+          _DetailRow('Star Teff', '${teff.toStringAsFixed(0)} K'),
+        if (period != null)
+          _DetailRow('Orbital period', '${period.toStringAsFixed(6)} d'),
+
+        // --- exoplanet.eu link ---
+        if (euUrl != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('View on exoplanet.eu'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.cyanAccent,
+                side: const BorderSide(color: Colors.cyanAccent, width: 0.5),
+              ),
+              onPressed: () => launchUrl(
+                Uri.parse(euUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }

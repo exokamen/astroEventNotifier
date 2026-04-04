@@ -48,6 +48,9 @@ class AstroEvent {
   /// twilight phase, and cloud cover. Null until scoring runs.
   final ObservabilityScore? observabilityScore;
 
+  /// Optional feature-specific data (e.g. exoplanet transit parameters).
+  final Map<String, dynamic>? extraData;
+
   const AstroEvent({
     required this.id,
     required this.title,
@@ -63,6 +66,7 @@ class AstroEvent {
     this.targetName,
     this.spectralType,
     this.observabilityScore,
+    this.extraData,
   });
 
   /// Whether this event is in the future.
@@ -88,6 +92,7 @@ class AstroEvent {
       targetName: targetName,
       spectralType: spectralType,
       observabilityScore: observabilityScore ?? this.observabilityScore,
+      extraData: extraData,
     );
   }
 
@@ -110,6 +115,7 @@ class AstroEvent {
         if (decDeg != null) 'decDeg': decDeg,
         if (targetName != null) 'targetName': targetName,
         if (spectralType != null) 'spectralType': spectralType,
+        if (extraData != null) 'extraData': extraData,
       };
 
   factory AstroEvent.fromJson(Map<String, dynamic> json) {
@@ -132,6 +138,9 @@ class AstroEvent {
       decDeg: (json['decDeg'] as num?)?.toDouble(),
       targetName: json['targetName'] as String?,
       spectralType: json['spectralType'] as String?,
+      extraData: json['extraData'] != null
+          ? Map<String, dynamic>.from(json['extraData'] as Map)
+          : null,
     );
   }
 }
