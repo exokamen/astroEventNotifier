@@ -14,6 +14,7 @@ import '../../weather/application/weather_provider.dart';
 import '../../weather/domain/hourly_weather.dart';
 import '../domain/alert_type.dart';
 import '../domain/transient_alert.dart';
+import '../../references/domain/references.dart';
 
 /// Full-detail view for a transient alert, visually consistent with
 /// [EventDetailScreen]. Shows finder chart, coordinates, magnitude,
@@ -239,6 +240,11 @@ class AlertDetailScreen extends ConsumerWidget {
               ),
           ],
 
+          // --- Data sources ---
+          const SizedBox(height: 8),
+          const Divider(),
+          _ReferencesFooter(refs: referencesForAlertType(alert.alertType)),
+
           const SizedBox(height: 24),
         ],
       ),
@@ -461,6 +467,68 @@ class _WeatherSection extends StatelessWidget {
         const SizedBox(width: 4),
         Text(text, style: const TextStyle(fontSize: 13)),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Compact reference footer for data-source attribution.
+// ---------------------------------------------------------------------------
+
+class _ReferencesFooter extends StatelessWidget {
+  final List<Reference> refs;
+  const _ReferencesFooter({required this.refs});
+
+  @override
+  Widget build(BuildContext context) {
+    if (refs.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Data Sources',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: Colors.white70),
+          ),
+          const SizedBox(height: 4),
+          ...refs.map((r) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: GestureDetector(
+                  onTap: r.url != null
+                      ? () => launchUrl(Uri.parse(r.url!),
+                          mode: LaunchMode.externalApplication)
+                      : null,
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                        text: r.label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: r.url != null
+                              ? Colors.cyanAccent.withAlpha(180)
+                              : Colors.white38,
+                          decoration: r.url != null
+                              ? TextDecoration.underline
+                              : TextDecoration.none,
+                          decorationColor: Colors.cyanAccent.withAlpha(80),
+                        ),
+                      ),
+                      if (r.note != null)
+                        TextSpan(
+                          text: ' — ${r.note}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white38),
+                        ),
+                    ]),
+                  ),
+                ),
+              )),
+        ],
+      ),
     );
   }
 }

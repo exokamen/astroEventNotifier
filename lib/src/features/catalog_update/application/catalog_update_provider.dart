@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ephemeris/data/minor_body_catalog.dart';
+import '../../exoplanets/data/exoplanet_catalog_provider.dart';
 import '../../iss/application/iss_passes_provider.dart';
 import '../../settings/application/settings_provider.dart';
 import '../data/catalog_update_service.dart';
@@ -22,6 +23,7 @@ final catalogUpdateServiceProvider = Provider<CatalogUpdateService>((ref) {
     connectivity: ref.watch(connectivityServiceProvider),
     minorBodyService: ref.watch(minorBodyUpdateServiceProvider),
     issService: ref.watch(issServiceProvider),
+    exoplanetService: ref.watch(exoplanetCatalogServiceProvider),
   );
 });
 
@@ -50,7 +52,11 @@ final catalogFreshnessProvider =
 final catalogAutoUpdateProvider = FutureProvider<void>((ref) async {
   final service = ref.read(catalogUpdateServiceProvider);
   final settings = ref.read(settingsProvider);
-  await service.updateAll(allowMobileData: settings.allowMobileData);
-  // Refresh the freshness indicator after update.
+  await service.updateAll(
+    allowMobileData: settings.allowMobileData,
+    exoplanetMaxMag: settings.exoplanetMaxMagnitude,
+  );
+  // Refresh downstream providers after update.
   ref.invalidate(catalogFreshnessProvider);
+  ref.invalidate(exoplanetCatalogProvider);
 });

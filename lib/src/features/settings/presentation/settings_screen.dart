@@ -5,7 +5,9 @@ import '../../alerts/domain/alert_type.dart';
 import '../application/settings_provider.dart';
 import '../domain/user_settings.dart';
 import '../../catalog_update/application/catalog_update_provider.dart';
+import '../../exoplanets/data/exoplanet_catalog_provider.dart';
 import '../../location/presentation/location_screen.dart';
+import '../../references/presentation/references_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -197,6 +199,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+          _ExoplanetCatalogInfo(),
 
           const Divider(),
 
@@ -322,6 +325,17 @@ class SettingsScreen extends ConsumerWidget {
             title: Text('StarGAZER'),
             subtitle: Text('v0.1.0 • Open source under MIT license'),
           ),
+          ListTile(
+            leading: const Icon(Icons.library_books_outlined),
+            title: const Text('Data Sources & References'),
+            subtitle: const Text('Papers, catalogues, and software used'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ReferencesScreen(),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -422,10 +436,12 @@ class _CatalogFreshnessWidget extends ConsumerWidget {
     final settings = ref.read(settingsProvider);
     final result = await service.updateAll(
       allowMobileData: settings.allowMobileData,
+      exoplanetMaxMag: settings.exoplanetMaxMagnitude,
       forceRefresh: true,
     );
 
     ref.invalidate(catalogFreshnessProvider);
+    ref.invalidate(exoplanetCatalogProvider);
 
     messenger.showSnackBar(
       SnackBar(
@@ -581,4 +597,107 @@ void _showRefreshIntervalPicker(
       );
     },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Exoplanet catalog info & update widget
+// ---------------------------------------------------------------------------
+
+class _ExoplanetCatalogInfo extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final freshness = ref.watch(catalogFreshnessProvider);
+    final settings = ref.watch(settingsProvider);
+
+    return freshness.when(
+      data: (f) {
+        final String subtitle;
+        if (f.exoplanetsUpdatedAt != null) {
+          final ago = DateTime.now()
+              .toUtc()
+              .difference(f.exoplanetsUpdatedAt!)
+              .inDays;
+          final agoLabel = ago == 0
+              ? 'today'
+              : ago == 1
+                  ? '1 day ago'
+                  : '$ago days ago';
+          subtitle =
+              '${f.exoplanetCount ?? '?'} planets (mag < ${f.exoplanetMagLimit?.toStringAsFixed(1) ?? '?'}) · Updated $agoLabel';
+        } else {
+          subtitle = 'Using bundled catalog · Tap to update from NASA Archive';
+        }
+
+        final needsUpdate = f.exoplanetMagLimit == null ||
+            f.exoplanetMagLimit! < settings.exoplanetMaxMagnitude;
+
+        return ListTile(
+          dense: true,
+          leading: const SizedBox(width: 24),
+          title: const Text('Exoplanet Catalog'),
+          subtitle: Text(subtitle),
+          trailing: needsUpdate
+              ? TextButton.icon(
+                  icon: const Icon(Icons.sync, size: 16),
+                  label: const Text('Update'),
+                  onPressed: () => _updateExoplanets(context, ref),
+                )
+              : const Icon(Icons.check_circle_outline,
+                  size: 18, color: Colors.green),
+          onTap: needsUpdate ? () => _updateExoplanets(context, ref) : null,
+        );
+      },
+      loading: () => const ListTile(
+        dense: true,
+        leading: SizedBox(width: 24),
+        title: Text('Exoplanet Catalog'),
+        subtitle: Text('Checking…'),
+      ),
+      error: (_, _) => const ListTile(
+        dense: true,
+        leading: SizedBox(width: 24),
+        title: Text('Exoplanet Catalog'),
+        subtitle: Text('Unable to read'),
+      ),
+    );
+  }
+
+  Future<void> _updateExoplanets(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final settings = ref.read(settingsProvider);
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Fetching exoplanets (mag < ${settings.exoplanetMaxMagnitude.toStringAsFixed(1)}) from NASA Exoplanet Archive…',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    try {
+      final service = ref.read(exoplanetCatalogServiceProvider);
+      final planets = await service.fetchCatalog(
+        maxMag: settings.exoplanetMaxMagnitude,
+        forceRefresh: true,
+      );
+
+      ref.invalidate(catalogFreshnessProvider);
+      ref.invalidate(exoplanetCatalogProvider);
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Exoplanet catalog updated: ${planets.length} planets'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Update failed: $e'),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+  }
 }

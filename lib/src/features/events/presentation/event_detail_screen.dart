@@ -14,6 +14,7 @@ import '../domain/astro_event.dart';
 import '../domain/observability_score.dart';
 import 'altitude_chart.dart';
 import 'finder_chart.dart';
+import '../../references/domain/references.dart';
 
 /// Full-detail view for a single astronomical event, including a finder chart.
 class EventDetailScreen extends ConsumerWidget {
@@ -176,7 +177,22 @@ class EventDetailScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             const Divider(),
             AltitudeChart(profile: nightProfileAsync.value!, event: event),
-          ],        ],
+          ],
+
+          // --- Data sources ---
+          const SizedBox(height: 8),
+          const Divider(),
+          _ReferencesFooter(
+            refs: referencesForCategory(event.category),
+            extra: const [
+              Reference('Swiss Ephemeris (Astrodienst AG)',
+                  url: 'https://www.astro.com/swisseph/',
+                  note: 'Ephemeris engine'),
+              Reference('Open-Meteo', url: 'https://open-meteo.com/',
+                  note: 'Weather data'),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -500,7 +516,7 @@ class _ScoreRow extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Exoplanet transit section: light curve, parameters, exoplanet.eu link
+// Exoplanet transit section: light curve, parameters, NASA Exoplanet Archive link
 // ---------------------------------------------------------------------------
 
 class _TransitSection extends StatelessWidget {
@@ -637,6 +653,70 @@ class _TransitSection extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Compact reference footer for data-source attribution.
+// ---------------------------------------------------------------------------
+
+class _ReferencesFooter extends StatelessWidget {
+  final List<Reference> refs;
+  final List<Reference> extra;
+  const _ReferencesFooter({required this.refs, this.extra = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    final all = [...refs, ...extra];
+    if (all.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Data Sources',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: Colors.white70),
+          ),
+          const SizedBox(height: 4),
+          ...all.map((r) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: GestureDetector(
+                  onTap: r.url != null
+                      ? () => launchUrl(Uri.parse(r.url!),
+                          mode: LaunchMode.externalApplication)
+                      : null,
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                        text: r.label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: r.url != null
+                              ? Colors.cyanAccent.withAlpha(180)
+                              : Colors.white38,
+                          decoration: r.url != null
+                              ? TextDecoration.underline
+                              : TextDecoration.none,
+                          decorationColor: Colors.cyanAccent.withAlpha(80),
+                        ),
+                      ),
+                      if (r.note != null)
+                        TextSpan(
+                          text: ' — ${r.note}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white38),
+                        ),
+                    ]),
+                  ),
+                ),
+              )),
+        ],
+      ),
     );
   }
 }

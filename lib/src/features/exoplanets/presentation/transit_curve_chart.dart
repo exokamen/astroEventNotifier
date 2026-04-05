@@ -211,7 +211,7 @@ class TransitCurveChart extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Mandel & Agol (2002) · Claret & Bloemen (2011) · exoplanet.eu · NASA Exoplanet Archive',
+            'Mandel & Agol (2002) · Claret & Bloemen (2011) · NASA Exoplanet Archive',
             style: TextStyle(
               color: Colors.white.withAlpha(60),
               fontSize: 9,

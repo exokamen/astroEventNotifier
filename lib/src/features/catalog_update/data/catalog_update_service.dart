@@ -1,6 +1,7 @@
 import 'package:hive/hive.dart';
 
 import '../../ephemeris/data/minor_body_update_service.dart';
+import '../../exoplanets/data/exoplanet_catalog_service.dart';
 import '../../iss/data/iss_service.dart';
 import '../domain/catalog_freshness.dart';
 import 'connectivity_service.dart';
@@ -38,25 +39,25 @@ class CatalogUpdateResult {
 /// Orchestrates online catalog updates across all data sources,
 /// respecting connectivity and user preferences.
 ///
-/// Currently manages:
+/// Manages:
 ///   • Comet orbital elements (MPC, via [MinorBodyUpdateService])
 ///   • ISS TLE (CelesTrak, via [IssService])
-///
-/// Additional catalogs (exoplanet transits, variable stars) use bundled
-/// data that changes infrequently and may be added to online updates in
-/// the future.
+///   • Exoplanet transits (NASA Exoplanet Archive, via [ExoplanetCatalogService])
 class CatalogUpdateService {
   final ConnectivityService _connectivity;
   final MinorBodyUpdateService _minorBodyService;
   final IssService _issService;
+  final ExoplanetCatalogService _exoplanetService;
 
   CatalogUpdateService({
     required ConnectivityService connectivity,
     required MinorBodyUpdateService minorBodyService,
     required IssService issService,
+    required ExoplanetCatalogService exoplanetService,
   })  : _connectivity = connectivity,
         _minorBodyService = minorBodyService,
-        _issService = issService;
+        _issService = issService,
+        _exoplanetService = exoplanetService;
 
   // -----------------------------------------------------------------------
   // Update all catalogs
@@ -69,6 +70,7 @@ class CatalogUpdateService {
   /// do not prevent other catalogs from updating.
   Future<CatalogUpdateResult> updateAll({
     required bool allowMobileData,
+    required double exoplanetMaxMag,
     bool forceRefresh = false,
   }) async {
     final canProceed =
@@ -99,6 +101,16 @@ class CatalogUpdateService {
       errors.add('ISS TLE: $e');
     }
 
+    // --- Exoplanet transits ---
+    try {
+      await _exoplanetService.fetchCatalog(
+        maxMag: exoplanetMaxMag,
+        forceRefresh: forceRefresh,
+      );
+    } catch (e) {
+      errors.add('Exoplanets: $e');
+    }
+
     if (errors.isEmpty) {
       return const CatalogUpdateResult(
         attempted: true,
@@ -123,6 +135,9 @@ class CatalogUpdateService {
   Future<CatalogFreshness> freshness() async {
     DateTime? cometsTs;
     DateTime? issTs;
+    DateTime? exoTs;
+    double? exoMag;
+    int? exoCount;
 
     try {
       final minorBox = await Hive.openBox(MinorBodyUpdateService.boxName);
@@ -134,9 +149,18 @@ class CatalogUpdateService {
       issTs = await _issService.lastFetchedAt();
     } catch (_) {}
 
+    try {
+      exoTs = await _exoplanetService.lastFetchedAt();
+      exoMag = await _exoplanetService.cachedMagLimit();
+      exoCount = await _exoplanetService.cachedPlanetCount();
+    } catch (_) {}
+
     return CatalogFreshness(
       cometsUpdatedAt: cometsTs,
       issTleUpdatedAt: issTs,
+      exoplanetsUpdatedAt: exoTs,
+      exoplanetMagLimit: exoMag,
+      exoplanetCount: exoCount,
     );
   }
 }
