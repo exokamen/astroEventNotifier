@@ -26,6 +26,7 @@ dependencies:
   # Firebase (push notifications for transient alerts)
   firebase_core: ^4.6.0
   firebase_messaging: ^16.1.3
+  firebase_crashlytics: ^5.1.0
 
   # Location
   geolocator: ^14.0.2
