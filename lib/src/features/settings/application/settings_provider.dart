@@ -5,6 +5,19 @@ import '../../alerts/domain/alert_type.dart';
 import '../data/settings_repository.dart';
 import '../domain/user_settings.dart';
 
+/// Set to `true` to auto-expand the Location accordion next time Settings is
+/// visible. Automatically reset to `false` after expanding.
+final expandLocationProvider =
+    NotifierProvider<ExpandLocationNotifier, bool>(ExpandLocationNotifier.new);
+
+class ExpandLocationNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+  void reset() => state = false;
+}
+
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   final box = Hive.box('settings');
   return SettingsRepository(box);

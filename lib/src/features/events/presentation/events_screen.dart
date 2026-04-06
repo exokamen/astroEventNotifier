@@ -112,17 +112,23 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
       body: Column(
         children: [
           // Location status banner
-          locationAsync.when(
-            data: (loc) => _LocationBanner(
-              text: loc.name ?? '${loc.latitude.toStringAsFixed(2)}°, ${loc.longitude.toStringAsFixed(2)}°',
-            ),
-            loading: () => const _LocationBanner(
-              text: 'No location set — tap Settings to configure',
-              isWarning: true,
-            ),
-            error: (e, _) => _LocationBanner(
-              text: 'Location error: $e',
-              isWarning: true,
+          GestureDetector(
+            onTap: () {
+              ref.read(expandLocationProvider.notifier).request();
+              context.go('/settings');
+            },
+            child: locationAsync.when(
+              data: (loc) => _LocationBanner(
+                text: loc.name ?? '${loc.latitude.toStringAsFixed(2)}°, ${loc.longitude.toStringAsFixed(2)}°',
+              ),
+              loading: () => const _LocationBanner(
+                text: 'No location set — tap to configure',
+                isWarning: true,
+              ),
+              error: (e, _) => _LocationBanner(
+                text: 'Location error: $e',
+                isWarning: true,
+              ),
             ),
           ),
 

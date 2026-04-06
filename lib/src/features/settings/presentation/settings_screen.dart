@@ -10,12 +10,38 @@ import '../../location/application/location_provider.dart';
 import '../../location/domain/geo_location.dart';
 import '../../references/presentation/references_screen.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _locationTileController = ExpansibleController();
+  final _locationTileKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    final shouldExpandLocation = ref.watch(expandLocationProvider);
+
+    if (shouldExpandLocation) {
+      // Reset flag first (via microtask to avoid modifying provider during build).
+      Future.microtask(() => ref.read(expandLocationProvider.notifier).reset());
+      // Expand after two frames so the tab switch has fully settled.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _locationTileController.expand();
+          final ctx = _locationTileKey.currentContext;
+          if (ctx != null) {
+            Scrollable.ensureVisible(ctx,
+                duration: const Duration(milliseconds: 300));
+          }
+        });
+      });
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -23,6 +49,8 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           // ── Observation Location ───────────────────────────────
           ExpansionTile(
+            key: _locationTileKey,
+            controller: _locationTileController,
             leading: const Icon(Icons.location_on),
             title: const Text('Observation Location'),
             children: const [_LocationForm()],
