@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ephemeris/application/ephemeris_provider.dart';
+import '../../ephemeris/data/ephemeris_service.dart';
+import '../../location/application/location_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../domain/astro_event.dart';
 import '../domain/bright_star.dart';
@@ -132,12 +135,25 @@ class _FinderChartState extends ConsumerState<FinderChart> {
       );
     }
 
-    // Determine horizon Dec if event altitude is low.
-    // Use fixed target Dec so the horizon moves with the sky when panning.
-    double? horizonDec;
-    if (event.altitudeDeg != null && event.altitudeDeg! < 20) {
-      horizonDec = _targetDec - event.altitudeDeg!;
+    // ── Moon position & phase at event time ──
+    final ephemeris = ref.read(ephemerisServiceProvider);
+    MoonChartData? moonData;
+    try {
+      moonData = ephemeris.moonChartData(event.dateTimeUtc);
+    } catch (_) {
+      // Ephemeris not initialized yet — skip Moon.
     }
+
+    // ── Horizon line at event time from user location ──
+    List<({double raDeg, double decDeg})>? horizonPts;
+    final locState = ref.watch(locationProvider);
+    locState.whenOrNull(data: (loc) {
+      try {
+        horizonPts = ephemeris.horizonPoints(event.dateTimeUtc, loc);
+      } catch (_) {
+        // Ephemeris not ready.
+      }
+    });
 
     return GestureDetector(
       onScaleStart: widget.interactive ? (_) {
@@ -183,7 +199,8 @@ class _FinderChartState extends ConsumerState<FinderChart> {
                   boundaries: bounds ?? [],
                   uncertainPosition: isUncertain,
                   isRadiant: isMeteorShower,
-                  horizonDecDeg: horizonDec,
+                  horizonPoints: horizonPts,
+                  moonData: moonData,
                   targetLabel: event.targetName ?? event.title,
                 ),
               ),

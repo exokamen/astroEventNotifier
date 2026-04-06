@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../ephemeris/data/ephemeris_service.dart';
 import '../domain/bright_star.dart';
 import '../domain/constellation_bounds.dart';
 import '../domain/constellation_lines.dart';
 
 /// Stereographic projection painter that renders a patch of sky
 /// centred on a target RA/Dec with background stars, constellation
-/// stick figures, a North arrow, and a scale bar.
+/// stick figures, a North arrow, a scale bar, horizon, and Moon.
 class FinderChartPainter extends CustomPainter {
   final double centreRa;
   final double centreDec;
@@ -20,7 +21,8 @@ class FinderChartPainter extends CustomPainter {
   final List<ConstellationBounds> boundaries;
   final bool uncertainPosition;
   final bool isRadiant;
-  final double? horizonDecDeg;
+  final List<({double raDeg, double decDeg})>? horizonPoints;
+  final MoonChartData? moonData;
   final String? targetLabel;
 
   FinderChartPainter({
@@ -36,7 +38,8 @@ class FinderChartPainter extends CustomPainter {
     required this.boundaries,
     this.uncertainPosition = false,
     this.isRadiant = false,
-    this.horizonDecDeg,
+    this.horizonPoints,
+    this.moonData,
     this.targetLabel,
   });
 
@@ -118,7 +121,12 @@ class FinderChartPainter extends CustomPainter {
     _drawStars(canvas, cx, cy, radius);
 
     // --- Horizon line ---
-    if (horizonDecDeg != null) _drawHorizon(canvas, cx, cy, radius);
+    if (horizonPoints != null && horizonPoints!.isNotEmpty) {
+      _drawHorizon(canvas, cx, cy, radius);
+    }
+
+    // --- Moon ---
+    if (moonData != null) _drawMoon(canvas, cx, cy, radius);
 
     // --- Target marker ---
     _drawTarget(canvas, cx, cy, radius);
@@ -590,51 +598,146 @@ class FinderChartPainter extends CustomPainter {
   }
 
   void _drawHorizon(Canvas canvas, double cx, double cy, double radius) {
-    if (horizonDecDeg == null) return;
+    if (horizonPoints == null || horizonPoints!.isEmpty) return;
 
     final horizonPaint = Paint()
       ..color = Colors.green.withValues(alpha: 0.6)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
-    // Draw the horizon as a Dec circle at horizonDecDeg.
-    final path = Path();
-    bool started = false;
-    for (double ra = 0; ra < 360; ra += 0.5) {
-      final p = _project(ra, horizonDecDeg!);
-      if (p == null) continue;
-      final px = cx + p.dx * radius;
-      final py = cy + p.dy * radius;
-      if (!started) {
-        path.moveTo(px, py);
-        started = true;
-      } else {
-        path.lineTo(px, py);
-      }
-    }
-    if (started) {
-      canvas.drawPath(path, horizonPaint);
+    final fillPaint = Paint()
+      ..color = Colors.green.withValues(alpha: 0.08);
 
-      // Label
-      final tp = TextPainter(
-        text: TextSpan(
-          text: 'Horizon',
-          style: TextStyle(
-            color: Colors.green.withValues(alpha: 0.6),
-            fontSize: 9,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      // Place label near the left edge of the horizon line.
-      final firstP = _project(centreRa + fovDeg / 3, horizonDecDeg!);
-      if (firstP != null) {
-        tp.paint(
-          canvas,
-          Offset(cx + firstP.dx * radius, cy + firstP.dy * radius - 12),
-        );
+    // Project all horizon points.
+    final projected = <Offset>[];
+    for (final pt in horizonPoints!) {
+      final p = _project(pt.raDeg, pt.decDeg);
+      if (p != null) {
+        projected.add(Offset(cx + p.dx * radius, cy + p.dy * radius));
       }
     }
+    if (projected.length < 2) return;
+
+    // Draw the horizon line.
+    final path = Path()..moveTo(projected.first.dx, projected.first.dy);
+    for (var i = 1; i < projected.length; i++) {
+      // Skip huge jumps (wrap-around discontinuities).
+      if ((projected[i] - projected[i - 1]).distance < radius * 2) {
+        path.lineTo(projected[i].dx, projected[i].dy);
+      } else {
+        path.moveTo(projected[i].dx, projected[i].dy);
+      }
+    }
+    // Close back to first if no discontinuity.
+    if ((projected.last - projected.first).distance < radius * 2) {
+      path.lineTo(projected.first.dx, projected.first.dy);
+    }
+    canvas.drawPath(path, horizonPaint);
+
+    // Semi-transparent fill below horizon.
+    // Build a closed polygon over the bottom edge of the canvas.
+    final fillPath = Path()..moveTo(projected.first.dx, projected.first.dy);
+    for (var i = 1; i < projected.length; i++) {
+      if ((projected[i] - projected[i - 1]).distance < radius * 2) {
+        fillPath.lineTo(projected[i].dx, projected[i].dy);
+      } else {
+        // Close to bottom edge, jump, and resume.
+        fillPath.lineTo(projected[i - 1].dx, cy * 2);
+        fillPath.lineTo(projected[i].dx, cy * 2);
+        fillPath.lineTo(projected[i].dx, projected[i].dy);
+      }
+    }
+    fillPath.lineTo(projected.last.dx, cy * 2);
+    fillPath.lineTo(projected.first.dx, cy * 2);
+    fillPath.close();
+    canvas.drawPath(fillPath, fillPaint);
+
+    // Label.
+    final tp = TextPainter(
+      text: TextSpan(
+        text: 'Horizon',
+        style: TextStyle(
+          color: Colors.green.withValues(alpha: 0.6),
+          fontSize: 9,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    // Place near the middle of the visible horizon segment.
+    if (projected.length >= 2) {
+      final mid = projected[projected.length ~/ 2];
+      tp.paint(canvas, Offset(mid.dx - tp.width / 2, mid.dy - 12));
+    }
+  }
+
+  void _drawMoon(Canvas canvas, double cx, double cy, double radius) {
+    final moon = moonData!;
+    final p = _project(moon.raDeg, moon.decDeg);
+    if (p == null) return;
+
+    final px = cx + p.dx * radius;
+    final py = cy + p.dy * radius;
+
+    // Angular diameter → pixel radius.
+    final moonFrac = moon.angularDiameterDeg / fovDeg;
+    // Enforce a visible minimum so it's always recognizable.
+    final moonR = math.max(6.0, moonFrac * radius);
+
+    // ── Draw illuminated disc ──
+    // Full Moon disc at alpha 0.5.
+    final discPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.5);
+    canvas.drawCircle(Offset(px, py), moonR, discPaint);
+
+    // ── Draw phase shadow ──
+    // The bright limb PA tells us the direction from Moon center toward the
+    // Sun (measured from celestial N through E on the sky).  On our chart,
+    // celestial N is up and E is to the left (mirrored).
+    // The shadow covers the hemisphere opposite the bright limb.
+    if (moon.illumination < 0.99) {
+      final paRad = _deg2rad(moon.brightLimbPositionAngleDeg);
+
+      canvas.save();
+      canvas.translate(px, py);
+      // Celestial N = up, E = left → rotation: -PA (clockwise on canvas)
+      // so that the bright limb points toward the Sun direction.
+      canvas.rotate(-paRad);
+
+      // After rotation the bright limb faces right (+x).
+      // The terminator is an ellipse whose x semi-axis shrinks with phase:
+      //   k = cos(phase_angle), where phase_angle = acos(2*illum - 1).
+      final k = 2.0 * moon.illumination - 1.0; // -1 (new) to +1 (full)
+
+      // Shadow region: we draw a half-disc on the dark side and adjust with
+      // the terminator ellipse.
+      final shadowPaint = Paint()
+        ..color = Colors.black.withValues(alpha: 0.7);
+
+      final shadowPath = Path();
+      // Dark half: left semicircle (angles π/2 to 3π/2).
+      shadowPath.addArc(
+        Rect.fromCircle(center: Offset.zero, radius: moonR),
+        math.pi / 2, // start angle
+        math.pi,      // sweep
+      );
+      // Close with the terminator ellipse (from bottom to top).
+      // The terminator goes from (0, moonR) to (0, -moonR) via
+      // (k*moonR, 0) — an elliptical arc.
+      // We approximate with a cubic Bézier.
+      const cp = 0.5522847498; // circle approximation constant
+      shadowPath.cubicTo(
+        k * moonR, moonR * cp,
+        k * moonR, -moonR * cp,
+        0, -moonR,
+      );
+      shadowPath.close();
+
+      canvas.drawPath(shadowPath, shadowPaint);
+      canvas.restore();
+    }
+
+    // ── Moon label ──
+    _paintLabel(canvas, px, py + moonR + 4, 'Moon');
   }
 
   @override
@@ -650,6 +753,8 @@ class FinderChartPainter extends CustomPainter {
         old.constellations != constellations ||
         old.boundaries != boundaries ||
         old.uncertainPosition != uncertainPosition ||
-        old.isRadiant != isRadiant;
+        old.isRadiant != isRadiant ||
+        old.horizonPoints != horizonPoints ||
+        old.moonData != moonData;
   }
 }

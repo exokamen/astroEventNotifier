@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sweph/sweph.dart';
@@ -33,6 +35,24 @@ class RiseSetTransitTimes {
   final DateTime? transit;
 
   const RiseSetTransitTimes({this.rise, this.set, this.transit});
+}
+
+/// Moon position and phase data for rendering on a finder chart.
+class MoonChartData {
+  final double raDeg;
+  final double decDeg;
+  final double illumination; // 0–1
+  final double angularDiameterDeg;
+  /// Position angle of the bright limb in degrees (from celestial N through E).
+  final double brightLimbPositionAngleDeg;
+
+  const MoonChartData({
+    required this.raDeg,
+    required this.decDeg,
+    required this.illumination,
+    required this.angularDiameterDeg,
+    required this.brightLimbPositionAngleDeg,
+  });
 }
 
 /// Principal lunar phases.
@@ -249,6 +269,102 @@ class EphemerisService {
       apparentAltitudeDeg: aa.apparentAltitude,
     );
   }
+
+  /// Convert horizontal (az, alt) to equatorial (RA, Dec) at [dt] from
+  /// [location].  Azimuth is in navigation convention (0 = N, 90 = E).
+  ({double raDeg, double decDeg}) equatorialFromHorizontal(
+    double azimuthDeg,
+    double altitudeDeg,
+    DateTime dt,
+    GeoLocation location,
+  ) {
+    _assertInit();
+    final jd = dateTimeToJd(dt);
+    final geoPos = GeoPosition(
+      location.longitude,
+      location.latitude,
+      location.altitude,
+    );
+    // sweph uses South = 0° azimuth convention.
+    final swAz = (azimuthDeg - 180.0) % 360.0;
+    final result = Sweph.swe_azalt_rev(
+      jd,
+      // swe_azalt_rev mode: SE_HOR2EQU = 1  (AzAltRevMode constant but
+      // the Dart wrapper typed it as AzAltMode; value is identical).
+      const AzAltMode(1),
+      geoPos,
+      swAz < 0 ? swAz + 360 : swAz,
+      altitudeDeg,
+    );
+    return (raDeg: result.longitude, decDeg: result.latitude);
+  }
+
+  /// Compute a list of (RA, Dec) points tracing the horizon (alt = 0°) at
+  /// [dt] from [location].  Samples every [stepDeg] degrees of azimuth.
+  List<({double raDeg, double decDeg})> horizonPoints(
+    DateTime dt,
+    GeoLocation location, {
+    double stepDeg = 2.0,
+  }) {
+    final points = <({double raDeg, double decDeg})>[];
+    for (var az = 0.0; az < 360.0; az += stepDeg) {
+      points.add(equatorialFromHorizontal(az, 0.0, dt, location));
+    }
+    return points;
+  }
+
+  /// Moon position and phase data at [dt].
+  MoonChartData moonChartData(DateTime dt) {
+    _assertInit();
+    final jd = dateTimeToJd(dt);
+
+    // Moon equatorial position.
+    final moonEq = Sweph.swe_calc_ut(
+      jd,
+      HeavenlyBody.SE_MOON,
+      SwephFlag.SEFLG_SWIEPH | SwephFlag.SEFLG_EQUATORIAL,
+    );
+
+    // Sun equatorial position (for bright-limb PA).
+    final sunEq = Sweph.swe_calc_ut(
+      jd,
+      HeavenlyBody.SE_SUN,
+      SwephFlag.SEFLG_SWIEPH | SwephFlag.SEFLG_EQUATORIAL,
+    );
+
+    // Phenomenological data: phase angle, illumination, elongation, diameter.
+    final pheno = Sweph.swe_pheno_ut(
+      jd,
+      HeavenlyBody.SE_MOON,
+      SwephFlag.SEFLG_SWIEPH,
+    );
+
+    final illum = pheno[1]; // illuminated fraction 0–1
+    final diamDeg = pheno[3]; // apparent diameter in degrees
+
+    // Position angle of the bright limb (from celestial N through E).
+    final moonRaRad = moonEq.longitude * 3.14159265 / 180;
+    final moonDecRad = moonEq.latitude * 3.14159265 / 180;
+    final sunRaRad = sunEq.longitude * 3.14159265 / 180;
+    final sunDecRad = sunEq.latitude * 3.14159265 / 180;
+    final dRa = sunRaRad - moonRaRad;
+    final brightLimbPA = _atan2Deg(
+      math.cos(sunDecRad) * math.sin(dRa),
+      math.sin(sunDecRad) * math.cos(moonDecRad) -
+          math.cos(sunDecRad) * math.sin(moonDecRad) * math.cos(dRa),
+    );
+
+    return MoonChartData(
+      raDeg: moonEq.longitude,
+      decDeg: moonEq.latitude,
+      illumination: illum,
+      angularDiameterDeg: diamDeg,
+      brightLimbPositionAngleDeg: brightLimbPA,
+    );
+  }
+
+  static double _atan2Deg(double y, double x) =>
+      math.atan2(y, x) * 180 / math.pi;
 
   // -----------------------------------------------------------------------
   // Rise / Set / Transit (plan step 7)
