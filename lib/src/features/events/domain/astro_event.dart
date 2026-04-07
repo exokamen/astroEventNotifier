@@ -72,6 +72,21 @@ class AstroEvent {
   /// Whether this event is in the future.
   bool get isUpcoming => dateTimeUtc.isAfter(DateTime.now().toUtc());
 
+  /// Whether this event is currently in progress (started but not yet ended).
+  bool get isInProgress {
+    if (endDateTimeUtc == null) return false;
+    final now = DateTime.now().toUtc();
+    return !dateTimeUtc.isAfter(now) && endDateTimeUtc!.isAfter(now);
+  }
+
+  /// Whether this event has already ended (or, for instant events, is in the
+  /// past).
+  bool get isPast {
+    final now = DateTime.now().toUtc();
+    if (endDateTimeUtc != null) return !endDateTimeUtc!.isAfter(now);
+    return !dateTimeUtc.isAfter(now);
+  }
+
   /// Duration of the event, if it has an end time.
   Duration? get duration => endDateTimeUtc?.difference(dateTimeUtc);
 

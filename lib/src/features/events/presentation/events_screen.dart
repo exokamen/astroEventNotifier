@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,6 +31,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
 
+  final _scrollController = ScrollController();
+  final _nowKey = GlobalKey();
+  bool _hasScrolledToNow = false;
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +43,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
 
   @override
   void dispose() {
+    _scrollController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -45,8 +52,11 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(selectedDateProvider.notifier).tick();
+      _hasScrolledToNow = false; // re-scroll on resume
     }
   }
+
+  DateTime? _lastSelectedDate;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +66,12 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
     final selectedDate = ref.watch(selectedDateProvider);
     final todayDate = SelectedDateNotifier.today(useUtc);
     final isToday = selectedDate == todayDate;
+
+    // Reset scroll-to-now when the selected date changes.
+    if (_lastSelectedDate != selectedDate) {
+      _lastSelectedDate = selectedDate;
+      _hasScrolledToNow = false;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -142,11 +158,42 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                 if (events.isEmpty) {
                   return const _EmptyState();
                 }
-                return ListView.builder(
+                // Build list items, inserting a NOW separator for today.
+                final items = <Widget>[];
+                bool nowInserted = false;
+                for (final event in events) {
+                  if (isToday && !nowInserted && !event.isPast && !event.isInProgress) {
+                    items.add(_NowSeparator(key: _nowKey, useUtc: useUtc));
+                    nowInserted = true;
+                  }
+                  items.add(_EventCard(
+                    event: event,
+                    useUtc: useUtc,
+                  ));
+                }
+                // If all events are past, put NOW at the end.
+                if (isToday && !nowInserted) {
+                  items.add(_NowSeparator(key: _nowKey, useUtc: useUtc));
+                }
+
+                // Auto-scroll to the NOW line once.
+                if (isToday && !_hasScrolledToNow) {
+                  _hasScrolledToNow = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    final ctx = _nowKey.currentContext;
+                    if (ctx != null) {
+                      Scrollable.ensureVisible(ctx,
+                          duration: const Duration(milliseconds: 400),
+                          alignmentPolicy:
+                              ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+                    }
+                  });
+                }
+
+                return ListView(
+                  controller: _scrollController,
                   padding: const EdgeInsets.all(8),
-                  itemCount: events.length,
-                  itemBuilder: (context, index) =>
-                      _EventCard(event: events[index], useUtc: useUtc),
+                  children: items,
                 );
               },
               loading: () => const Center(
@@ -180,11 +227,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
     BuildContext context,
     DateTime current,
   ) async {
-    final picked = await showDatePicker(
+    final eventDates = ref.read(eventDatesProvider);
+    final picked = await showDialog<DateTime>(
       context: context,
-      initialDate: current,
-      firstDate: DateTime.utc(2000),
-      lastDate: DateTime.utc(2100),
+      builder: (_) => _EventDatePickerDialog(
+        initialDate: current,
+        eventDates: eventDates,
+      ),
     );
     if (picked != null) {
       ref.read(selectedDateProvider.notifier).select(
@@ -315,6 +364,241 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+class _NowSeparator extends StatefulWidget {
+  final bool useUtc;
+  const _NowSeparator({super.key, required this.useUtc});
+
+  @override
+  State<_NowSeparator> createState() => _NowSeparatorState();
+}
+
+class _NowSeparatorState extends State<_NowSeparator> {
+  late Timer _timer;
+  late DateTime _now;
+
+  @override
+  void initState() {
+    super.initState();
+    _now = _currentTime();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      setState(() => _now = _currentTime());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  DateTime _currentTime() =>
+      widget.useUtc ? DateTime.now().toUtc() : DateTime.now();
+
+  @override
+  Widget build(BuildContext context) {
+    final hh = _now.hour.toString().padLeft(2, '0');
+    final mm = _now.minute.toString().padLeft(2, '0');
+    final ss = _now.second.toString().padLeft(2, '0');
+    final tz = _now.isUtc ? 'UTC' : '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(height: 1, color: Theme.of(context).colorScheme.primary),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              'Now · $hh:$mm:$ss $tz',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: Container(height: 1, color: Theme.of(context).colorScheme.primary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A date picker dialog that shows dots on dates that have events.
+class _EventDatePickerDialog extends StatefulWidget {
+  final DateTime initialDate;
+  final Set<DateTime> eventDates;
+
+  const _EventDatePickerDialog({
+    required this.initialDate,
+    required this.eventDates,
+  });
+
+  @override
+  State<_EventDatePickerDialog> createState() => _EventDatePickerDialogState();
+}
+
+class _EventDatePickerDialogState extends State<_EventDatePickerDialog> {
+  static const _months = [
+    '', 'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  late DateTime _selected;
+  late int _displayYear;
+  late int _displayMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initialDate;
+    _displayYear = _selected.year;
+    _displayMonth = _selected.month;
+  }
+
+  void _prevMonth() {
+    setState(() {
+      _displayMonth--;
+      if (_displayMonth < 1) { _displayMonth = 12; _displayYear--; }
+    });
+  }
+
+  void _nextMonth() {
+    setState(() {
+      _displayMonth++;
+      if (_displayMonth > 12) { _displayMonth = 1; _displayYear++; }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final firstOfMonth = DateTime.utc(_displayYear, _displayMonth, 1);
+    // Monday = 1, Sunday = 7
+    final startWeekday = firstOfMonth.weekday; // 1-7 (Mon-Sun)
+    final daysInMonth = DateTime.utc(_displayYear, _displayMonth + 1, 0).day;
+    final today = DateTime.now().toUtc();
+    final todayDate = DateTime.utc(today.year, today.month, today.day);
+
+    return Dialog(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Month/Year header with navigation
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: _prevMonth,
+                ),
+                Text(
+                  '${_months[_displayMonth]} $_displayYear',
+                  style: theme.textTheme.titleMedium,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: _nextMonth,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Day-of-week headers
+            Row(
+              children: [
+                for (final d in _dayLabels)
+                  Expanded(
+                    child: Center(
+                      child: Text(d,
+                          style: theme.textTheme.labelSmall
+                              ?.copyWith(color: theme.colorScheme.outline)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            // Day grid
+            ...List.generate(6, (week) {
+              return Row(
+                children: List.generate(7, (col) {
+                  final dayNum =
+                      week * 7 + col - (startWeekday - 2); // Mon-based offset
+                  if (dayNum < 1 || dayNum > daysInMonth) {
+                    return const Expanded(child: SizedBox(height: 40));
+                  }
+                  final date =
+                      DateTime.utc(_displayYear, _displayMonth, dayNum);
+                  final isSelected = date == _selected;
+                  final isToday = date == todayDate;
+                  final hasEvent = widget.eventDates.contains(date);
+
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).pop(date),
+                      child: Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isSelected
+                              ? theme.colorScheme.primary
+                              : null,
+                          border: isToday && !isSelected
+                              ? Border.all(
+                                  color: theme.colorScheme.primary, width: 1.5)
+                              : null,
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Text(
+                              '$dayNum',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: isSelected
+                                    ? theme.colorScheme.onPrimary
+                                    : null,
+                                fontWeight:
+                                    isToday ? FontWeight.bold : null,
+                              ),
+                            ),
+                            if (hasEvent)
+                              Positioned(
+                                bottom: 4,
+                                child: Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? theme.colorScheme.onPrimary
+                                        : theme.colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              );
+            }),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EventCard extends ConsumerWidget {
   final AstroEvent event;
   final bool useUtc;
@@ -333,12 +617,35 @@ class _EventCard extends ConsumerWidget {
       event.dateTimeUtc.hour,
     );
     final weatherAtEvent = forecastMap[eventKey];
+    final past = event.isPast;
+    final inProgress = event.isInProgress;
 
-    return Card(
+    Widget card = Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         leading: _categoryIcon(event.category),
-        title: Text(event.title),
+        title: Row(
+          children: [
+            Expanded(child: Text(event.title)),
+            if (inProgress)
+              Container(
+                margin: const EdgeInsets.only(left: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'LIVE',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
+                      ),
+                ),
+              ),
+          ],
+        ),
         subtitle: _buildSubtitle(context, event),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -369,9 +676,9 @@ class _EventCard extends ConsumerWidget {
               ),
             ),
             SizedBox(
-              width: 120,
+              width: 72,
               child: Text(
-                _formatDateTime(displayDt),
+                _formatTime(displayDt),
                 textAlign: TextAlign.end,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -383,6 +690,12 @@ class _EventCard extends ConsumerWidget {
         },
       ),
     );
+
+    if (past) {
+      card = Opacity(opacity: 0.45, child: card);
+    }
+
+    return card;
   }
 
   Widget _categoryIcon(dynamic category) {
@@ -418,19 +731,12 @@ class _EventCard extends ConsumerWidget {
     return Colors.blueGrey;
   }
 
-  String _formatDateTime(DateTime dt) {
-    const months = [
-      '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
+  String _formatTime(DateTime dt) {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
     final ss = dt.second.toString().padLeft(2, '0');
     final tzLabel = dt.isUtc ? 'UTC' : _localTzAbbrev(dt);
-    final datePart = dt.year != DateTime.now().year
-        ? '${months[dt.month]} ${dt.day}, ${dt.year}'
-        : '${months[dt.month]} ${dt.day}';
-    return '$datePart\n$hh:$mm:$ss $tzLabel';
+    return '$hh:$mm:$ss\n$tzLabel';
   }
 
   /// Best-effort local timezone abbreviation from the DateTime offset.

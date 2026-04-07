@@ -14,6 +14,25 @@ import '../domain/transient_alert.dart';
 /// Set in main.dart; checked by providers to skip FCM when unavailable.
 bool firebaseAvailable = false;
 
+/// Build the notification title from an FCM data payload.
+///
+/// Mirrors the fallback chain in [TransientAlert.fromFcmData] so that
+/// NOAA alerts (which lack a `subject` key) get a descriptive heading.
+String _alertTitle(Map<String, dynamic> data) {
+  final subject = data['subject'];
+  if (subject is String && subject.isNotEmpty) return subject;
+  final flareClass = data['flare_class'];
+  if (flareClass is String && flareClass.isNotEmpty) {
+    return 'Solar Flare: $flareClass-class';
+  }
+  final name = data['name'];
+  if (name is String && name.isNotEmpty) return name;
+  if (data.containsKey('kp_index')) {
+    return 'Geomagnetic Storm: Kp ${data['kp_index']}';
+  }
+  return data['title'] as String? ?? 'StarGAZER Alert';
+}
+
 /// Handles FCM initialization, topic subscription, and message reception.
 class FcmService {
   FirebaseMessaging? _messaging;
@@ -111,7 +130,7 @@ class FcmService {
   /// Show a local notification for a foreground FCM message.
   void _showLocalNotification(RemoteMessage message) {
     final data = message.data;
-    final title = data['subject'] ?? data['title'] ?? 'StarGAZER Alert';
+    final title = _alertTitle(data);
     final body = data['event_time'] ?? data['body'] ?? 'Tap for details';
 
     FlutterLocalNotificationsPlugin().show(
@@ -154,7 +173,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
     // Show a local notification so the user sees something in the system tray
     // (data-only messages don't produce a notification automatically).
-    final title = data['subject'] ?? data['title'] ?? 'StarGAZER Alert';
+    final title = _alertTitle(data);
     final body = data['event_time'] ?? data['body'] ?? 'Tap for details';
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(
