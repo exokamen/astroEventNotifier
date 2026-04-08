@@ -121,7 +121,7 @@ class AlertDetailScreen extends ConsumerWidget {
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall
-                    ?.copyWith(color: Colors.white38),
+                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
               ),
             ),
             const SizedBox(height: 20),
@@ -173,10 +173,10 @@ class AlertDetailScreen extends ConsumerWidget {
                 'Current azimuth',
                 '${currentAz.toStringAsFixed(1)}° (${_azDir(currentAz)})'),
           if (!hasCoords)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text('No position data available.',
-                  style: TextStyle(color: Colors.white38)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.outline)),
             ),
 
           const SizedBox(height: 8),
@@ -352,10 +352,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Text(
         title,
-        style: Theme.of(context)
-            .textTheme
-            .titleSmall
-            ?.copyWith(color: Colors.white70),
+        style: Theme.of(context).textTheme.titleSmall,
       ),
     );
   }
@@ -376,7 +373,7 @@ class _DetailRow extends StatelessWidget {
           SizedBox(
             width: 130,
             child: Text(label,
-                style: const TextStyle(color: Colors.white54)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value)),
         ],
@@ -418,17 +415,14 @@ class _WeatherSection extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(
             'Weather',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         if (current != null) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
             child: Text('Now',
-                style: TextStyle(color: Colors.white70, fontSize: 13)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
           ),
           _weatherRow(current),
         ],
@@ -437,7 +431,7 @@ class _WeatherSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
             child: Text('At event time',
-                style: TextStyle(color: Colors.white70, fontSize: 13)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
           ),
           _weatherRow(atEvent),
         ],
@@ -460,14 +454,16 @@ class _WeatherSection extends StatelessWidget {
   }
 
   Widget _chip(IconData icon, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: Colors.white54),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 13)),
-      ],
-    );
+    return Builder(builder: (context) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(fontSize: 13)),
+        ],
+      );
+    });
   }
 }
 
@@ -482,6 +478,7 @@ class _ReferencesFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (refs.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Column(
@@ -489,10 +486,7 @@ class _ReferencesFooter extends StatelessWidget {
         children: [
           Text(
             'Data Sources',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 4),
           ...refs.map((r) => Padding(
@@ -509,19 +503,19 @@ class _ReferencesFooter extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           color: r.url != null
-                              ? Colors.cyanAccent.withAlpha(180)
-                              : Colors.white38,
+                              ? cs.primary
+                              : cs.outline,
                           decoration: r.url != null
                               ? TextDecoration.underline
                               : TextDecoration.none,
-                          decorationColor: Colors.cyanAccent.withAlpha(80),
+                          decorationColor: cs.primary.withAlpha(80),
                         ),
                       ),
                       if (r.note != null)
                         TextSpan(
                           text: ' — ${r.note}',
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.white38),
+                          style: TextStyle(
+                              fontSize: 11, color: cs.outline),
                         ),
                     ]),
                   ),

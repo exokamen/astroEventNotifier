@@ -57,7 +57,11 @@ class ExoplanetTransitEventsNotifier
     final locState = ref.watch(locationProvider);
     final startDate = ref.watch(selectedDateProvider);
     final catalogState = ref.watch(exoplanetCatalogProvider);
-    final settings = ref.watch(settingsProvider);
+    // Only rebuild when the settings fields we actually use change.
+    ref.watch(settingsProvider.select(
+      (s) => (s.exoplanetMaxMagnitude, s.minimumAltitude, s.useUtc),
+    ));
+    final settings = ref.read(settingsProvider);
 
     return initState.when(
       data: (_) => locState.when(

@@ -8,15 +8,18 @@ import '../data/background_refresh_service.dart';
 ///
 /// Eagerly activated in [StarGazerApp] alongside the notification scheduler.
 final backgroundRefreshProvider = Provider<void>((ref) {
-  final settings = ref.watch(settingsProvider);
+  final (hours, notifEnabled, mobileData) = ref.watch(
+    settingsProvider.select(
+      (s) => (s.backgroundRefreshHours, s.notificationsEnabled, s.allowMobileData),
+    ),
+  );
 
-  final hours = settings.backgroundRefreshHours;
-  final enabled = settings.notificationsEnabled && hours > 0;
+  final enabled = notifEnabled && hours > 0;
 
   if (enabled) {
     registerBackgroundRefresh(
       intervalHours: hours,
-      requireWifi: !settings.allowMobileData,
+      requireWifi: !mobileData,
     );
   } else {
     cancelBackgroundRefresh();

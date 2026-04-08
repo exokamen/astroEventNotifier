@@ -13,7 +13,11 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 /// reschedules all notifications whenever either changes.
 final notificationSchedulerProvider = Provider<void>((ref) {
   final eventsAsync = ref.watch(upcomingEventsProvider);
-  final settings = ref.watch(settingsProvider);
+  // Only rebuild when notification-relevant settings change.
+  ref.watch(settingsProvider.select(
+    (s) => (s.notificationsEnabled, s.notificationLeadMinutes),
+  ));
+  final settings = ref.read(settingsProvider);
   final service = ref.read(notificationServiceProvider);
 
   eventsAsync.whenData((events) {

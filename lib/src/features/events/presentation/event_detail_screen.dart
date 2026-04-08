@@ -78,7 +78,7 @@ class EventDetailScreen extends ConsumerWidget {
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(color: Colors.white38),
+                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
             ),
           ),
 
@@ -134,10 +134,10 @@ class EventDetailScreen extends ConsumerWidget {
           if (event.raDeg == null &&
               event.decDeg == null &&
               event.altitudeDeg == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text('No position data available.',
-                  style: TextStyle(color: Colors.white38)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.outline)),
             ),
 
           const SizedBox(height: 8),
@@ -301,10 +301,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Text(
         title,
-        style: Theme.of(context)
-            .textTheme
-            .titleSmall
-            ?.copyWith(color: Colors.white70),
+        style: Theme.of(context).textTheme.titleSmall,
       ),
     );
   }
@@ -325,7 +322,7 @@ class _DetailRow extends StatelessWidget {
           SizedBox(
             width: 130,
             child: Text(label,
-                style: const TextStyle(color: Colors.white54)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value)),
         ],
@@ -366,16 +363,13 @@ class _WeatherSection extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(
             'Weather',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         if (current != null) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: Text('Now', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            child: Text('Now', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
           ),
           _weatherRow(current),
         ],
@@ -383,7 +377,7 @@ class _WeatherSection extends StatelessWidget {
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: Text('At event time', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            child: Text('At event time', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
           ),
           _weatherRow(atEvent),
         ],
@@ -405,14 +399,16 @@ class _WeatherSection extends StatelessWidget {
   }
 
   Widget _chip(IconData icon, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: Colors.white54),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 13)),
-      ],
-    );
+    return Builder(builder: (context) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(fontSize: 13)),
+        ],
+      );
+    });
   }
 }
 
@@ -438,7 +434,7 @@ class _ObservabilityBreakdown extends StatelessWidget {
               } else {
                 icon = Icons.star_border;
               }
-              return Icon(icon, size: 20, color: Colors.amber);
+              return Icon(icon, size: 20, color: Theme.of(context).colorScheme.tertiary);
             }),
             const SizedBox(width: 8),
             Text(
@@ -468,6 +464,7 @@ class _ScoreRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final fraction = (!unavailable && max > 0) ? value / max : 0.0;
     final dimmed = unavailable;
     return Opacity(
@@ -479,7 +476,7 @@ class _ScoreRow extends StatelessWidget {
             SizedBox(
               width: 100,
               child: Text(label,
-                  style: const TextStyle(color: Colors.white54)),
+                  style: TextStyle(color: cs.onSurfaceVariant)),
             ),
             Expanded(
               child: ClipRRect(
@@ -487,9 +484,9 @@ class _ScoreRow extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: fraction,
                   minHeight: 8,
-                  backgroundColor: Colors.white12,
+                  backgroundColor: cs.outlineVariant.withAlpha(40),
                   valueColor: AlwaysStoppedAnimation(
-                      dimmed ? Colors.white24 : _barColor(fraction)),
+                      dimmed ? cs.outlineVariant : _barColor(fraction, cs)),
                 ),
               ),
             ),
@@ -508,7 +505,13 @@ class _ScoreRow extends StatelessWidget {
     );
   }
 
-  static Color _barColor(double fraction) {
+  static Color _barColor(double fraction, ColorScheme cs) {
+    // Observatory mode: all-red palette.
+    if ((cs.primary.r * 255).round() > 150 && (cs.primary.g * 255).round() < 30) {
+      if (fraction >= 0.75) return cs.primary;
+      if (fraction >= 0.45) return cs.secondary;
+      return cs.error;
+    }
     if (fraction >= 0.75) return Colors.green;
     if (fraction >= 0.45) return Colors.amber;
     return Colors.redAccent;
@@ -587,7 +590,7 @@ class _TransitSection extends StatelessWidget {
             child: Text(
               'Insufficient data for transit curve '
               '(need planet radius, star radius, inclination).',
-              style: TextStyle(color: Colors.white.withAlpha(100), fontSize: 12),
+              style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12),
             ),
           ),
 
@@ -599,10 +602,7 @@ class _TransitSection extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(
             'Transit Parameters',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         if (model != null) ...[
@@ -642,8 +642,8 @@ class _TransitSection extends StatelessWidget {
               icon: const Icon(Icons.open_in_new, size: 16),
               label: const Text('View on NASA Exoplanet Archive'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.cyanAccent,
-                side: const BorderSide(color: Colors.cyanAccent, width: 0.5),
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 0.5),
               ),
               onPressed: () => launchUrl(
                 Uri.parse(archiveUrl),
@@ -670,6 +670,7 @@ class _ReferencesFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = [...refs, ...extra];
     if (all.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Column(
@@ -677,10 +678,7 @@ class _ReferencesFooter extends StatelessWidget {
         children: [
           Text(
             'Data Sources',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 4),
           ...all.map((r) => Padding(
@@ -697,19 +695,19 @@ class _ReferencesFooter extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           color: r.url != null
-                              ? Colors.cyanAccent.withAlpha(180)
-                              : Colors.white38,
+                              ? cs.primary
+                              : cs.outline,
                           decoration: r.url != null
                               ? TextDecoration.underline
                               : TextDecoration.none,
-                          decorationColor: Colors.cyanAccent.withAlpha(80),
+                          decorationColor: cs.primary.withAlpha(80),
                         ),
                       ),
                       if (r.note != null)
                         TextSpan(
                           text: ' — ${r.note}',
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.white38),
+                          style: TextStyle(
+                              fontSize: 11, color: cs.outline),
                         ),
                     ]),
                   ),

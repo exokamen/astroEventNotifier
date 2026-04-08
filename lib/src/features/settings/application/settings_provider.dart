@@ -136,4 +136,11 @@ class SettingsNotifier extends Notifier<UserSettings> {
     state = state.copyWith(alertMagnitudeThreshold: () => threshold);
     await repo.save(state);
   }
+
+  /// Update the visual theme (dark, light, observatory).
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    state = state.copyWith(themeMode: mode);
+    await repo.save(state);
+  }
 }

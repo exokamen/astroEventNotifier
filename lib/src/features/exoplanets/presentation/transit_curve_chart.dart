@@ -23,6 +23,7 @@ class TransitCurveChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final curve = model.computeCurve(nPoints: 400);
     if (curve.isEmpty) return const SizedBox.shrink();
 
@@ -60,17 +61,14 @@ class TransitCurveChart extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(
             'Transit Light Curve',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             'Transit depth: $depthText  •  Duration: ${_fmtDuration(model.transitDurationHours)}',
-            style: const TextStyle(color: Colors.white54, fontSize: 12),
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
           ),
         ),
         SizedBox(
@@ -91,11 +89,11 @@ class TransitCurveChart extends StatelessWidget {
                   horizontalInterval: _yInterval(depth),
                   verticalInterval: _xIntervalMs(xRange),
                   getDrawingHorizontalLine: (_) => FlLine(
-                    color: Colors.white10,
+                    color: cs.outlineVariant.withAlpha(30),
                     strokeWidth: 0.5,
                   ),
                   getDrawingVerticalLine: (_) => FlLine(
-                    color: Colors.white10,
+                    color: cs.outlineVariant.withAlpha(30),
                     strokeWidth: 0.5,
                   ),
                 ),
@@ -108,7 +106,7 @@ class TransitCurveChart extends StatelessWidget {
                     axisNameWidget: Text(
                       'Time ($tzLabel)',
                       style:
-                          const TextStyle(color: Colors.white38, fontSize: 10),
+                          TextStyle(color: cs.outline, fontSize: 10),
                     ),
                     sideTitles: SideTitles(
                       showTitles: true,
@@ -120,8 +118,8 @@ class TransitCurveChart extends StatelessWidget {
                         }
                         return Text(
                           _msToTimeLabel(value),
-                          style: const TextStyle(
-                              color: Colors.white38, fontSize: 10),
+                          style: TextStyle(
+                              color: cs.outline, fontSize: 10),
                         );
                       },
                     ),
@@ -137,8 +135,8 @@ class TransitCurveChart extends StatelessWidget {
                         }
                         return Text(
                           value.toStringAsFixed(4),
-                          style: const TextStyle(
-                              color: Colors.white38, fontSize: 9),
+                          style: TextStyle(
+                              color: cs.outline, fontSize: 9),
                         );
                       },
                     ),
@@ -146,20 +144,20 @@ class TransitCurveChart extends StatelessWidget {
                 ),
                 borderData: FlBorderData(
                   show: true,
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: cs.outlineVariant.withAlpha(40)),
                 ),
                 lineBarsData: [
                   LineChartBarData(
                     spots: spots,
                     isCurved: true,
                     curveSmoothness: 0.1,
-                    color: Colors.cyanAccent,
+                    color: cs.primary,
                     barWidth: 2,
                     isStrokeCapRound: true,
                     dotData: const FlDotData(show: false),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: Colors.cyanAccent.withAlpha(20),
+                      color: cs.primary.withAlpha(20),
                     ),
                   ),
                 ],
@@ -168,14 +166,14 @@ class TransitCurveChart extends StatelessWidget {
                     // Mid-transit marker.
                     VerticalLine(
                       x: midMs,
-                      color: Colors.amber.withAlpha(100),
+                      color: cs.tertiary.withAlpha(100),
                       strokeWidth: 1,
                       dashArray: [4, 4],
                       label: VerticalLineLabel(
                         show: true,
                         alignment: Alignment.topRight,
-                        style: const TextStyle(
-                            color: Colors.amber, fontSize: 9),
+                        style: TextStyle(
+                            color: cs.tertiary, fontSize: 9),
                         labelResolver: (_) => 'Mid',
                       ),
                     ),
@@ -184,7 +182,7 @@ class TransitCurveChart extends StatelessWidget {
                     // Baseline flux = 1.0.
                     HorizontalLine(
                       y: 1.0,
-                      color: Colors.white24,
+                      color: cs.outlineVariant,
                       strokeWidth: 0.5,
                       dashArray: [6, 3],
                     ),
@@ -196,8 +194,8 @@ class TransitCurveChart extends StatelessWidget {
                         .map(
                           (s) => LineTooltipItem(
                             '${_msToTimeLabel(s.x)}\nF=${s.y.toStringAsFixed(5)}',
-                            const TextStyle(
-                                color: Colors.white, fontSize: 10),
+                            TextStyle(
+                                color: cs.onSurface, fontSize: 10),
                           ),
                         )
                         .toList(),
@@ -213,7 +211,7 @@ class TransitCurveChart extends StatelessWidget {
           child: Text(
             'Mandel & Agol (2002) · Claret & Bloemen (2011) · NASA Exoplanet Archive',
             style: TextStyle(
-              color: Colors.white.withAlpha(60),
+              color: cs.outline.withAlpha(100),
               fontSize: 9,
               fontStyle: FontStyle.italic,
             ),

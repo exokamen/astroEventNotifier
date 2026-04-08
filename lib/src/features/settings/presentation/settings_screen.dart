@@ -304,6 +304,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
 
+          // ── Theme ──────────────────────────────────────────────
+          ExpansionTile(
+            leading: const Icon(Icons.palette),
+            title: const Text('Theme'),
+            children: [
+              RadioGroup<AppThemeMode>(
+                groupValue: settings.themeMode,
+                onChanged: (v) {
+                  if (v != null) {
+                    ref.read(settingsProvider.notifier).setThemeMode(v);
+                  }
+                },
+                child: Column(
+                  children: AppThemeMode.values.map((mode) {
+                    return RadioListTile<AppThemeMode>(
+                      title: Text(mode.displayName),
+                      subtitle: Text(mode.description),
+                      value: mode,
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+
           // ── Time Display ───────────────────────────────────────
           ExpansionTile(
             leading: const Icon(Icons.schedule),

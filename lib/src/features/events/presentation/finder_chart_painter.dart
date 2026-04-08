@@ -1,9 +1,118 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../ephemeris/data/ephemeris_service.dart';
+import '../../settings/domain/user_settings.dart';
 import '../domain/bright_star.dart';
 import '../domain/constellation_bounds.dart';
 import '../domain/constellation_lines.dart';
+
+/// Color palette for the finder chart, driven by the app theme.
+class ChartColors {
+  final Color sky;
+  final Color star;
+  final Color starFaded; // dim star labels
+  final Color grid;
+  final Color constellation;
+  final Color boundary;
+  final Color horizon;
+  final Color horizonFill;
+  final Color target;
+  final Color targetUncertain;
+  final Color targetLabel;
+  final Color radiantCenter;
+  final Color radiantEdge;
+  final Color compass;       // N arrow, scale bar
+  final Color compassSecondary; // E indicator
+  final Color moonDisc;
+  final Color moonShadow;
+
+  const ChartColors({
+    required this.sky,
+    required this.star,
+    required this.starFaded,
+    required this.grid,
+    required this.constellation,
+    required this.boundary,
+    required this.horizon,
+    required this.horizonFill,
+    required this.target,
+    required this.targetUncertain,
+    required this.targetLabel,
+    required this.radiantCenter,
+    required this.radiantEdge,
+    required this.compass,
+    required this.compassSecondary,
+    required this.moonDisc,
+    required this.moonShadow,
+  });
+
+  static const dark = ChartColors(
+    sky: Colors.black,
+    star: Colors.white,
+    starFaded: Colors.white54,
+    grid: Color(0x55FFFFFF),
+    constellation: Color(0xAA42A5F5),
+    boundary: Color(0x33FFFFFF),
+    horizon: Color(0x9966BB6A),    // green 60%
+    horizonFill: Color(0x1466BB6A), // green 8%
+    target: Colors.redAccent,
+    targetUncertain: Colors.orangeAccent,
+    targetLabel: Colors.amber,
+    radiantCenter: Color(0x59FFC107), // amber 35%
+    radiantEdge: Color(0x00FFC107),
+    compass: Colors.white70,
+    compassSecondary: Colors.white38,
+    moonDisc: Color(0x80FFFFFF),
+    moonShadow: Color(0xB3000000),
+  );
+
+  static const light = ChartColors(
+    sky: Color(0xFFCCDDEE),        // light blue-grey sky
+    star: Color(0xFF111111),
+    starFaded: Color(0x88333333),
+    grid: Color(0x44666666),
+    constellation: Color(0xAA1565C0),
+    boundary: Color(0x33888888),
+    horizon: Color(0x992E7D32),
+    horizonFill: Color(0x142E7D32),
+    target: Color(0xFFD32F2F),
+    targetUncertain: Color(0xFFE65100),
+    targetLabel: Color(0xFFE65100),
+    radiantCenter: Color(0x59FF8F00),
+    radiantEdge: Color(0x00FF8F00),
+    compass: Color(0xB3333333),
+    compassSecondary: Color(0x66333333),
+    moonDisc: Color(0x80EEEEEE),
+    moonShadow: Color(0xB3555555),
+  );
+
+  static const observatory = ChartColors(
+    sky: Colors.black,
+    star: Color(0xFFCC0000),
+    starFaded: Color(0x88880000),
+    grid: Color(0x44880000),
+    constellation: Color(0xAACC0000),
+    boundary: Color(0x33880000),
+    horizon: Color(0x99AA0000),
+    horizonFill: Color(0x14AA0000),
+    target: Color(0xFFCC0000),
+    targetUncertain: Color(0xFFAA0000),
+    targetLabel: Color(0xFFCC0000),
+    radiantCenter: Color(0x59CC0000),
+    radiantEdge: Color(0x00CC0000),
+    compass: Color(0xB3CC0000),
+    compassSecondary: Color(0x66880000),
+    moonDisc: Color(0x80CC0000),
+    moonShadow: Color(0xB3000000),
+  );
+
+  static ChartColors forTheme(AppThemeMode mode) => switch (mode) {
+    AppThemeMode.system => dark, // resolved at a higher level; fallback to dark
+    AppThemeMode.dark => dark,
+    AppThemeMode.light => light,
+    AppThemeMode.observatory => observatory,
+  };
+}
 
 /// Stereographic projection painter that renders a patch of sky
 /// centred on a target RA/Dec with background stars, constellation
@@ -24,6 +133,7 @@ class FinderChartPainter extends CustomPainter {
   final List<({double raDeg, double decDeg})>? horizonPoints;
   final MoonChartData? moonData;
   final String? targetLabel;
+  final ChartColors colors;
 
   FinderChartPainter({
     required this.centreRa,
@@ -41,6 +151,7 @@ class FinderChartPainter extends CustomPainter {
     this.horizonPoints,
     this.moonData,
     this.targetLabel,
+    this.colors = ChartColors.dark,
   });
 
   static double _deg2rad(double d) => d * math.pi / 180.0;
@@ -106,7 +217,7 @@ class FinderChartPainter extends CustomPainter {
     final radius = math.min(cx, cy) - 16; // leave margin for labels
 
     // --- Background ---
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
+    canvas.drawRect(Offset.zero & size, Paint()..color = colors.sky);
 
     // --- Coordinate grid ---
     _drawGrid(canvas, cx, cy, radius);
@@ -140,7 +251,7 @@ class FinderChartPainter extends CustomPainter {
 
   void _drawGrid(Canvas canvas, double cx, double cy, double radius) {
     final gridPaint = Paint()
-      ..color = const Color(0x55FFFFFF) // 33% opacity white
+      ..color = colors.grid
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.5;
 
@@ -213,7 +324,7 @@ class FinderChartPainter extends CustomPainter {
     final zoomFactor =
         math.pow(40.0 / fovDeg, 0.25).clamp(0.5, 2.0) as double;
 
-    final fullPaint = Paint()..color = Colors.white;
+    final fullPaint = Paint()..color = colors.star;
 
     // ── Common draw helper ──
     void plotStar(double ra, double dec, double vmag, {String? name}) {
@@ -233,7 +344,7 @@ class FinderChartPainter extends CustomPainter {
         final opacity = (magLim - vmag).clamp(0.0, 1.0);
         canvas.drawCircle(
             Offset(px, py), r,
-            Paint()..color = Colors.white.withValues(alpha: opacity));
+            Paint()..color = colors.star.withValues(alpha: opacity));
       } else {
         canvas.drawCircle(Offset(px, py), r, fullPaint);
       }
@@ -243,8 +354,8 @@ class FinderChartPainter extends CustomPainter {
         final tp = TextPainter(
           text: TextSpan(
             text: name,
-            style: const TextStyle(
-              color: Colors.white54,
+            style: TextStyle(
+              color: colors.starFaded,
               fontSize: 9,
             ),
           ),
@@ -287,8 +398,8 @@ class FinderChartPainter extends CustomPainter {
       final radiantR = radiantFrac * radius;
       final gradient = RadialGradient(
         colors: [
-          Colors.amber.withValues(alpha: 0.35),
-          Colors.amber.withValues(alpha: 0.0),
+          colors.radiantCenter,
+          colors.radiantEdge,
         ],
       );
       final radiantPaint = Paint()
@@ -303,7 +414,7 @@ class FinderChartPainter extends CustomPainter {
       // Uncertain position: dashed circle.
       final uncertainR = (10.0 / fovDeg) * 2.0 * radius;
       final dashPaint = Paint()
-        ..color = Colors.orangeAccent
+        ..color = colors.targetUncertain
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5;
       _drawDashedCircle(canvas, Offset(px, py), uncertainR, dashPaint);
@@ -311,7 +422,7 @@ class FinderChartPainter extends CustomPainter {
     } else {
       // Precise position: crosshair.
       final crossPaint = Paint()
-        ..color = Colors.redAccent
+        ..color = colors.target
         ..strokeWidth = 1.5;
       const arm = 10.0;
       canvas.drawLine(Offset(px - arm, py), Offset(px + arm, py), crossPaint);
@@ -319,7 +430,7 @@ class FinderChartPainter extends CustomPainter {
 
       // Small circle at centre.
       final circlePaint = Paint()
-        ..color = Colors.redAccent
+        ..color = colors.target
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5;
       canvas.drawCircle(Offset(px, py), 6, circlePaint);
@@ -335,8 +446,8 @@ class FinderChartPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(
-          color: Colors.amber,
+        style: TextStyle(
+          color: colors.targetLabel,
           fontSize: 11,
           fontWeight: FontWeight.bold,
         ),
@@ -369,7 +480,7 @@ class FinderChartPainter extends CustomPainter {
 
   void _drawBoundaries(Canvas canvas, double cx, double cy, double radius) {
     final paint = Paint()
-      ..color = const Color(0x33FFFFFF) // very faint white
+      ..color = colors.boundary
       ..strokeWidth = 0.5
       ..style = PaintingStyle.stroke;
 
@@ -409,12 +520,12 @@ class FinderChartPainter extends CustomPainter {
   void _drawConstellations(
       Canvas canvas, double cx, double cy, double radius) {
     final linePaint = Paint()
-      ..color = const Color(0xAA42A5F5) // semi-translucent blue
+      ..color = colors.constellation
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
 
     final labelStyle = TextStyle(
-      color: const Color(0xAA42A5F5),
+      color: colors.constellation,
       fontSize: 9,
       fontWeight: FontWeight.w500,
     );
@@ -482,7 +593,7 @@ class FinderChartPainter extends CustomPainter {
     const arrowLen = 22.0;
 
     final paint = Paint()
-      ..color = Colors.white70
+      ..color = colors.compass
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
@@ -494,7 +605,7 @@ class FinderChartPainter extends CustomPainter {
     );
     // Arrowhead.
     final headPaint = Paint()
-      ..color = Colors.white70
+      ..color = colors.compass
       ..style = PaintingStyle.fill;
     final headPath = Path()
       ..moveTo(arrowX, arrowY - 2)
@@ -505,10 +616,10 @@ class FinderChartPainter extends CustomPainter {
 
     // "N" label.
     final tp = TextPainter(
-      text: const TextSpan(
+      text: TextSpan(
         text: 'N',
         style: TextStyle(
-          color: Colors.white70,
+          color: colors.compass,
           fontSize: 11,
           fontWeight: FontWeight.bold,
         ),
@@ -519,7 +630,7 @@ class FinderChartPainter extends CustomPainter {
 
     // East indicator (left on sky chart).
     final ePaint = Paint()
-      ..color = Colors.white38
+      ..color = colors.compassSecondary
       ..strokeWidth = 1.0;
     canvas.drawLine(
       Offset(arrowX, arrowY + arrowLen / 2),
@@ -527,9 +638,9 @@ class FinderChartPainter extends CustomPainter {
       ePaint,
     );
     final etp = TextPainter(
-      text: const TextSpan(
+      text: TextSpan(
         text: 'E',
-        style: TextStyle(color: Colors.white38, fontSize: 9),
+        style: TextStyle(color: colors.compassSecondary, fontSize: 9),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -552,7 +663,7 @@ class FinderChartPainter extends CustomPainter {
     final barX1 = barX2 - barLen;
 
     final paint = Paint()
-      ..color = Colors.white60
+      ..color = colors.compass
       ..strokeWidth = 1.5;
 
     // Horizontal bar.
@@ -573,7 +684,7 @@ class FinderChartPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: label,
-        style: const TextStyle(color: Colors.white60, fontSize: 10),
+        style: TextStyle(color: colors.compass, fontSize: 10),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -601,12 +712,12 @@ class FinderChartPainter extends CustomPainter {
     if (horizonPoints == null || horizonPoints!.isEmpty) return;
 
     final horizonPaint = Paint()
-      ..color = Colors.green.withValues(alpha: 0.6)
+      ..color = colors.horizon
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
     final fillPaint = Paint()
-      ..color = Colors.green.withValues(alpha: 0.08);
+      ..color = colors.horizonFill;
 
     // Project all horizon points.
     final projected = <Offset>[];
@@ -657,7 +768,7 @@ class FinderChartPainter extends CustomPainter {
       text: TextSpan(
         text: 'Horizon',
         style: TextStyle(
-          color: Colors.green.withValues(alpha: 0.6),
+          color: colors.horizon,
           fontSize: 9,
         ),
       ),
@@ -686,7 +797,7 @@ class FinderChartPainter extends CustomPainter {
     // ── Draw illuminated disc ──
     // Full Moon disc at alpha 0.5.
     final discPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.5);
+      ..color = colors.moonDisc;
     canvas.drawCircle(Offset(px, py), moonR, discPaint);
 
     // ── Draw phase shadow ──
@@ -711,7 +822,7 @@ class FinderChartPainter extends CustomPainter {
       // Shadow region: we draw a half-disc on the dark side and adjust with
       // the terminator ellipse.
       final shadowPaint = Paint()
-        ..color = Colors.black.withValues(alpha: 0.7);
+        ..color = colors.moonShadow;
 
       final shadowPath = Path();
       // Dark half: left semicircle (angles π/2 to 3π/2).
@@ -755,6 +866,7 @@ class FinderChartPainter extends CustomPainter {
         old.uncertainPosition != uncertainPosition ||
         old.isRadiant != isRadiant ||
         old.horizonPoints != horizonPoints ||
-        old.moonData != moonData;
+        old.moonData != moonData ||
+        old.colors != colors;
   }
 }

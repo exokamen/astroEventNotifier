@@ -23,10 +23,7 @@ class ReferencesScreen extends StatelessWidget {
               padding: const EdgeInsets.only(top: 16, bottom: 6),
               child: Text(
                 heading,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(color: Colors.white70),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
             ...refs.map((r) => _RefTile(ref: r)),
@@ -44,6 +41,7 @@ class _RefTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return InkWell(
       onTap: ref.url != null
           ? () =>
@@ -58,9 +56,7 @@ class _RefTile extends StatelessWidget {
             Icon(
               ref.url != null ? Icons.open_in_new : Icons.description_outlined,
               size: 14,
-              color: ref.url != null
-                  ? Colors.cyanAccent.withAlpha(180)
-                  : Colors.white38,
+              color: ref.url != null ? cs.primary : cs.outline,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -71,17 +67,14 @@ class _RefTile extends StatelessWidget {
                     ref.label,
                     style: TextStyle(
                       fontSize: 13,
-                      color: ref.url != null
-                          ? Colors.cyanAccent.withAlpha(200)
-                          : Colors.white70,
+                      color: ref.url != null ? cs.primary : cs.onSurface,
                     ),
                   ),
                   if (ref.note != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       ref.note!,
-                      style:
-                          const TextStyle(fontSize: 11, color: Colors.white38),
+                      style: TextStyle(fontSize: 11, color: cs.outline),
                     ),
                   ],
                 ],

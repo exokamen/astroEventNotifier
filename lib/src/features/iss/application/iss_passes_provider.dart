@@ -26,7 +26,10 @@ class IssPassesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
-    final settings = ref.watch(settingsProvider);
+    ref.watch(settingsProvider.select(
+      (s) => (s.minimumAltitude, s.useUtc),
+    ));
+    final settings = ref.read(settingsProvider);
     final startDate = ref.watch(selectedDateProvider);
 
     return initState.when(

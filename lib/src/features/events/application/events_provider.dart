@@ -34,7 +34,9 @@ final _aggregatedEventsProvider =
   final exoplanetState = ref.watch(exoplanetTransitEventsProvider);
   final variableStarState = ref.watch(variableStarEventsProvider);
   final customTargets = ref.watch(customTargetsProvider);
-  final settings = ref.watch(settingsProvider);
+  final enabledCategories = ref.watch(
+    settingsProvider.select((s) => s.enabledCategories),
+  );
 
   if (meteorState is AsyncLoading ||
       planetState is AsyncLoading ||
@@ -57,7 +59,6 @@ final _aggregatedEventsProvider =
     }
   }
 
-  final enabledCategories = settings.enabledCategories;
   final all = <AstroEvent>[
     ...meteorState.value ?? [],
     ...planetState.value ?? [],

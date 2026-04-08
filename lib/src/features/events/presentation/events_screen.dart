@@ -75,6 +75,23 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(
+            Icons.visibility,
+            color: ref.watch(settingsProvider.select((s) => s.themeMode)) == AppThemeMode.observatory
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
+          tooltip: 'Toggle observatory mode',
+          onPressed: () {
+            final current = ref.read(settingsProvider).themeMode;
+            ref.read(settingsProvider.notifier).setThemeMode(
+              current == AppThemeMode.observatory
+                  ? AppThemeMode.system
+                  : AppThemeMode.observatory,
+            );
+          },
+        ),
         title: GestureDetector(
           onTap: () => _pickDate(context, selectedDate),
           child: Row(

@@ -32,6 +32,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final pts = profile.objectPoints;
     if (pts.length < 2) return const SizedBox.shrink();
 
@@ -49,7 +50,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
       if (!isPointEvent &&
           profile.eventMidIdx != profile.eventStartIdx &&
           profile.eventMidIdx != profile.eventEndIdx)
-        profile.eventMidIdx: Colors.amber,
+        profile.eventMidIdx: cs.tertiary,
       if (!isPointEvent && profile.eventEndIdx != profile.eventStartIdx)
         profile.eventEndIdx: Colors.redAccent,
     };
@@ -62,37 +63,37 @@ class _AltitudeChartState extends State<AltitudeChart> {
       verticalLines: [
         VerticalLine(
           x: sunsetX,
-          color: Colors.orange.withAlpha(120),
+          color: cs.tertiary.withAlpha(120),
           strokeWidth: 1,
           dashArray: [4, 4],
           label: VerticalLineLabel(
             show: true,
             alignment: Alignment.topRight,
-            style: const TextStyle(color: Colors.orange, fontSize: 9),
+            style: TextStyle(color: cs.tertiary, fontSize: 9),
             labelResolver: (_) => 'Sunset',
           ),
         ),
         VerticalLine(
           x: sunriseX,
-          color: Colors.orange.withAlpha(120),
+          color: cs.tertiary.withAlpha(120),
           strokeWidth: 1,
           dashArray: [4, 4],
           label: VerticalLineLabel(
             show: true,
             alignment: Alignment.topLeft,
-            style: const TextStyle(color: Colors.orange, fontSize: 9),
+            style: TextStyle(color: cs.tertiary, fontSize: 9),
             labelResolver: (_) => 'Sunrise',
           ),
         ),
-        ..._eventVerticalLines(minutesSince, markerIndices, isPointEvent),
+        ..._eventVerticalLines(minutesSince, markerIndices, isPointEvent, cs),
       ],
     );
 
     final chartData = _showAirmass
         ? _buildAirmassData(
-            t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices)
+            t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices, cs)
         : _buildAltitudeData(
-            t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices);
+            t0, minutesSince, maxX, rangeAnnotations, extraLines, markerIndices, cs);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,10 +105,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
             children: [
               Text(
                 _showAirmass ? 'Airmass Profile' : 'Altitude Profile',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(color: Colors.white70),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const Spacer(),
               GestureDetector(
@@ -116,13 +114,13 @@ class _AltitudeChartState extends State<AltitudeChart> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Colors.white10,
+                    color: cs.outlineVariant.withAlpha(30),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white24),
+                    border: Border.all(color: cs.outlineVariant),
                   ),
                   child: Text(
                     _showAirmass ? 'Show altitude' : 'Show airmass',
-                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10),
                   ),
                 ),
               ),
@@ -138,13 +136,13 @@ class _AltitudeChartState extends State<AltitudeChart> {
           padding: const EdgeInsets.only(top: 6),
           child: Row(
             children: [
-              _legendDot(Colors.white, 'Target'),
+              _legendDot(cs.onSurface, 'Target'),
               const SizedBox(width: 12),
-              _legendDot(Colors.amber.withAlpha(150), 'Moon'),
+              _legendDot(Colors.amber, 'Moon'),
               const Spacer(),
               Text(
                 'Moon: ${(profile.moonIllumination * 100).toStringAsFixed(0)}% illum',
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: cs.outline, fontSize: 11),
               ),
             ],
           ),
@@ -160,7 +158,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
               if (!isPointEvent &&
                   profile.eventMidIdx != profile.eventStartIdx &&
                   profile.eventMidIdx != profile.eventEndIdx) ...[
-                _legendDot(Colors.amber, 'Mid'),
+                _legendDot(cs.tertiary, 'Mid'),
                 const SizedBox(width: 12),
               ],
               if (!isPointEvent &&
@@ -184,6 +182,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
     RangeAnnotations rangeAnnotations,
     ExtraLinesData extraLines,
     Map<int, Color> markerIndices,
+    ColorScheme cs,
   ) {
     final pts = profile.objectPoints;
     double minAlt = 0, maxAlt = 90;
@@ -216,10 +215,10 @@ class _AltitudeChartState extends State<AltitudeChart> {
         horizontalInterval: 15,
         getDrawingHorizontalLine: (value) {
           if (value == 0) {
-            return const FlLine(
-                color: Colors.white38, strokeWidth: 1.5, dashArray: [4, 4]);
+            return FlLine(
+                color: cs.outline, strokeWidth: 1.5, dashArray: [4, 4]);
           }
-          return const FlLine(color: Colors.white10, strokeWidth: 0.5);
+          return FlLine(color: cs.outlineVariant.withAlpha(30), strokeWidth: 0.5);
         },
       ),
       titlesData: FlTitlesData(
@@ -232,11 +231,11 @@ class _AltitudeChartState extends State<AltitudeChart> {
             interval: 15,
             getTitlesWidget: (value, meta) => Text(
               '${value.toInt()}°',
-              style: const TextStyle(color: Colors.white54, fontSize: 10),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10),
             ),
           ),
         ),
-        bottomTitles: _buildTimeTitles(t0, maxX),
+        bottomTitles: _buildTimeTitles(t0, maxX, cs),
       ),
       borderData: FlBorderData(show: false),
       rangeAnnotations: rangeAnnotations,
@@ -247,7 +246,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
           spots: objectSpots,
           isCurved: true,
           curveSmoothness: 0.2,
-          color: Colors.white,
+          color: cs.onSurface,
           barWidth: 2.5,
           isStrokeCapRound: true,
           dotData: FlDotData(
@@ -257,12 +256,12 @@ class _AltitudeChartState extends State<AltitudeChart> {
               return markerIndices.containsKey(idx);
             },
             getDotPainter: (spot, percent, barData, idx) {
-              final color = markerIndices[idx] ?? Colors.white;
+              final color = markerIndices[idx] ?? cs.onSurface;
               return FlDotCirclePainter(
                 radius: 4,
                 color: color,
                 strokeWidth: 1.5,
-                strokeColor: Colors.white,
+                strokeColor: cs.onSurface,
               );
             },
           ),
@@ -273,8 +272,8 @@ class _AltitudeChartState extends State<AltitudeChart> {
           spots: moonSpots,
           isCurved: true,
           curveSmoothness: 0.2,
-          color: Colors.amber.withAlpha(100),
-          barWidth: 1.2,
+          color: Colors.amber,
+          barWidth: 2.0,
           isStrokeCapRound: true,
           dashArray: [6, 4],
           dotData: const FlDotData(show: false),
@@ -294,7 +293,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
               return LineTooltipItem(
                 '$label: ${spot.y.toStringAsFixed(1)}°\n$hh:$mm',
                 TextStyle(
-                  color: spot.barIndex == 0 ? Colors.white : Colors.amber,
+                  color: spot.barIndex == 0 ? cs.onSurface : Colors.amber,
                   fontSize: 11,
                 ),
               );
@@ -319,6 +318,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
     RangeAnnotations rangeAnnotations,
     ExtraLinesData extraLines,
     Map<int, Color> markerIndices,
+    ColorScheme cs,
   ) {
     // Build x-position → color map so we can match dots by time
     // (segments skip below-horizon points, so index-based lookup won't work).
@@ -350,7 +350,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
         drawVerticalLine: false,
         horizontalInterval: 0.1,
         getDrawingHorizontalLine: (_) =>
-            const FlLine(color: Colors.white10, strokeWidth: 0.5),
+            FlLine(color: cs.outlineVariant.withAlpha(30), strokeWidth: 0.5),
       ),
       titlesData: FlTitlesData(
         topTitles: const AxisTitles(),
@@ -362,11 +362,11 @@ class _AltitudeChartState extends State<AltitudeChart> {
             interval: 0.2,
             getTitlesWidget: (value, meta) => Text(
               (-value).toStringAsFixed(1),
-              style: const TextStyle(color: Colors.white54, fontSize: 10),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10),
             ),
           ),
         ),
-        bottomTitles: _buildTimeTitles(t0, maxX),
+        bottomTitles: _buildTimeTitles(t0, maxX, cs),
       ),
       borderData: FlBorderData(show: false),
       rangeAnnotations: rangeAnnotations,
@@ -377,7 +377,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
             spots: spots,
             isCurved: true,
             curveSmoothness: 0.2,
-            color: Colors.white,
+            color: cs.onSurface,
             barWidth: 2.5,
             isStrokeCapRound: true,
             dotData: markerXs.isEmpty
@@ -387,12 +387,12 @@ class _AltitudeChartState extends State<AltitudeChart> {
                     checkToShowDot: (spot, _) =>
                         markerXs.containsKey(spot.x),
                     getDotPainter: (spot, percent, barData, idx) {
-                      final color = markerXs[spot.x] ?? Colors.white;
+                      final color = markerXs[spot.x] ?? cs.onSurface;
                       return FlDotCirclePainter(
                         radius: 4,
                         color: color,
                         strokeWidth: 1.5,
-                        strokeColor: Colors.white,
+                        strokeColor: cs.onSurface,
                       );
                     },
                   ),
@@ -404,8 +404,8 @@ class _AltitudeChartState extends State<AltitudeChart> {
             spots: spots,
             isCurved: true,
             curveSmoothness: 0.2,
-            color: Colors.amber.withAlpha(100),
-            barWidth: 1.2,
+            color: Colors.amber,
+            barWidth: 2.0,
             isStrokeCapRound: true,
             dashArray: [6, 4],
             dotData: const FlDotData(show: false),
@@ -427,7 +427,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
               return LineTooltipItem(
                 '$label: ${(-spot.y).toStringAsFixed(2)}\n$hh:$mm',
                 TextStyle(
-                  color: isTarget ? Colors.white : Colors.amber,
+                  color: isTarget ? cs.onSurface : Colors.amber,
                   fontSize: 11,
                 ),
               );
@@ -464,7 +464,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
   // Shared helpers
   // -------------------------------------------------------------------------
 
-  AxisTitles _buildTimeTitles(DateTime t0, double maxX) {
+  AxisTitles _buildTimeTitles(DateTime t0, double maxX, ColorScheme cs) {
     return AxisTitles(
       sideTitles: SideTitles(
         showTitles: true,
@@ -477,7 +477,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
           final mm = local.minute.toString().padLeft(2, '0');
           return Text(
             '$hh:$mm',
-            style: const TextStyle(color: Colors.white54, fontSize: 10),
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10),
           );
         },
       ),
@@ -489,30 +489,42 @@ class _AltitudeChartState extends State<AltitudeChart> {
   // -------------------------------------------------------------------------
 
   RangeAnnotations _twilightAnnotations(DateTime t0) {
-    final bands = <VerticalRangeAnnotation>[];
-    final sunPts = profile.sunPoints;
+    final cs = Theme.of(context).colorScheme;
+    // Use theme-aware twilight shading.
+    // Observatory: dark red tints. Light: subtle grays. Dark: blue-purple.
+    final isObservatory = (cs.primary.r * 255).round() > 150 && (cs.primary.g * 255).round() < 30;
+    final isLight = Theme.of(context).brightness == Brightness.light;
 
-    for (var i = 0; i < sunPts.length - 1; i++) {
-      final sunAlt = sunPts[i].altitudeDeg;
-      final x1 = sunPts[i].timeUtc.difference(t0).inSeconds / 60.0;
-      final x2 = sunPts[i + 1].timeUtc.difference(t0).inSeconds / 60.0;
-
-      Color color;
-      if (sunAlt > 0) {
-        color = Colors.transparent;
-      } else if (sunAlt > -6) {
-        color = const Color(0x40304060); // civil
-      } else if (sunAlt > -12) {
-        color = const Color(0x60182040); // nautical
-      } else if (sunAlt > -18) {
-        color = const Color(0x80101830); // astronomical
-      } else {
-        color = const Color(0xA0080C20); // full night
+    Color twilightColor(double sunAlt) {
+      if (sunAlt > 0) return Colors.transparent;
+      if (isObservatory) {
+        if (sunAlt > -6) return const Color(0x30200000);
+        if (sunAlt > -12) return const Color(0x50180000);
+        if (sunAlt > -18) return const Color(0x70100000);
+        return const Color(0x90080000);
       }
-
-      bands.add(VerticalRangeAnnotation(x1: x1, x2: x2, color: color));
+      if (isLight) {
+        if (sunAlt > -6) return const Color(0x15000030);
+        if (sunAlt > -12) return const Color(0x25000040);
+        if (sunAlt > -18) return const Color(0x35000050);
+        return const Color(0x45000060);
+      }
+      // Dark theme — original blue-purple tints.
+      if (sunAlt > -6) return const Color(0x40304060);
+      if (sunAlt > -12) return const Color(0x60182040);
+      if (sunAlt > -18) return const Color(0x80101830);
+      return const Color(0xA0080C20);
     }
 
+    final bands = <VerticalRangeAnnotation>[];
+    final sunPts = profile.sunPoints;
+    for (var i = 0; i < sunPts.length - 1; i++) {
+      final x1 = sunPts[i].timeUtc.difference(t0).inSeconds / 60.0;
+      final x2 = sunPts[i + 1].timeUtc.difference(t0).inSeconds / 60.0;
+      bands.add(VerticalRangeAnnotation(
+        x1: x1, x2: x2, color: twilightColor(sunPts[i].altitudeDeg),
+      ));
+    }
     return RangeAnnotations(verticalRangeAnnotations: bands);
   }
 
@@ -531,6 +543,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
     double Function(DateTime) minutesSince,
     Map<int, Color> markerIndices,
     bool isPointEvent,
+    ColorScheme cs,
   ) {
     final pts = profile.objectPoints;
     final lines = <VerticalLine>[];
@@ -538,7 +551,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
     if (isPointEvent) {
       final idx = profile.eventStartIdx;
       if (idx >= 0 && idx < pts.length) {
-        final color = markerIndices[idx] ?? Colors.white54;
+        final color = markerIndices[idx] ?? cs.onSurfaceVariant;
         lines.add(VerticalLine(
           x: minutesSince(pts[idx].timeUtc),
           color: color.withAlpha(90),
@@ -566,7 +579,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
     for (final entry in labels.entries) {
       final idx = entry.key;
       if (idx < 0 || idx >= pts.length) continue;
-      final color = markerIndices[idx] ?? Colors.white54;
+      final color = markerIndices[idx] ?? cs.onSurfaceVariant;
       lines.add(VerticalLine(
         x: minutesSince(pts[idx].timeUtc),
         color: color.withAlpha(90),
@@ -608,7 +621,7 @@ class _AltitudeChartState extends State<AltitudeChart> {
         ),
         const SizedBox(width: 4),
         Text(label,
-            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
       ],
     );
   }

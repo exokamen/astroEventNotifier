@@ -1,5 +1,17 @@
 import '../../alerts/domain/alert_type.dart';
 
+/// Theme mode for the app.
+enum AppThemeMode {
+  system('System', 'Follow Android light/dark setting'),
+  dark('Dark', 'Deep indigo on black'),
+  light('Light', 'Light sky with dark text'),
+  observatory('Observatory', 'Red-only for dark adaptation');
+
+  final String displayName;
+  final String description;
+  const AppThemeMode(this.displayName, this.description);
+}
+
 /// Categories of astronomical events the user can subscribe to.
 enum EventCategory {
   meteorShowers('Meteor Showers', 'Peak dates for meteor showers'),
@@ -57,6 +69,9 @@ class UserSettings {
   /// Alerts fainter than this are hidden. Null means no filtering.
   final double? alertMagnitudeThreshold;
 
+  /// Visual theme: dark (default), light, or observatory (red-only).
+  final AppThemeMode themeMode;
+
   const UserSettings({
     this.enabledCategories = const {
       EventCategory.meteorShowers,
@@ -88,6 +103,7 @@ class UserSettings {
       AlertType.alerceNova,
     },
     this.alertMagnitudeThreshold,
+    this.themeMode = AppThemeMode.system,
   });
 
   UserSettings copyWith({
@@ -102,6 +118,7 @@ class UserSettings {
     int? backgroundRefreshHours,
     Set<AlertType>? enabledAlertTypes,
     double? Function()? alertMagnitudeThreshold,
+    AppThemeMode? themeMode,
   }) {
     return UserSettings(
       enabledCategories: enabledCategories ?? this.enabledCategories,
@@ -120,6 +137,7 @@ class UserSettings {
       alertMagnitudeThreshold: alertMagnitudeThreshold != null
           ? alertMagnitudeThreshold()
           : this.alertMagnitudeThreshold,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 
@@ -141,6 +159,7 @@ class UserSettings {
         'enabledAlertTypes':
             enabledAlertTypes.map((t) => t.name).toList(),
         'alertMagnitudeThreshold': alertMagnitudeThreshold,
+        'themeMode': themeMode.name,
       };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) {
@@ -197,7 +216,15 @@ class UserSettings {
       enabledAlertTypes: _parseAlertTypes(json),
       alertMagnitudeThreshold:
           (json['alertMagnitudeThreshold'] as num?)?.toDouble(),
+      themeMode: _parseThemeMode(json['themeMode'] as String?),
     );
+  }
+
+  static AppThemeMode _parseThemeMode(String? name) {
+    if (name == null) return AppThemeMode.system;
+    return AppThemeMode.values
+        .where((m) => m.name == name)
+        .firstOrNull ?? AppThemeMode.system;
   }
 
   static Set<AlertType> _parseAlertTypes(Map<String, dynamic> json) {

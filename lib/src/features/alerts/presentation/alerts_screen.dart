@@ -133,8 +133,7 @@ class _AlertCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(settingsProvider);
-    final useUtc = settings.useUtc;
+    final useUtc = ref.watch(settingsProvider.select((s) => s.useUtc));
     final displayDt =
         useUtc ? alert.receivedAt : alert.receivedAt.toLocal();
     final eventDt = alert.eventTime != null

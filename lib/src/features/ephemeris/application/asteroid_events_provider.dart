@@ -35,7 +35,10 @@ class AsteroidEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
     final locState = ref.watch(locationProvider);
     final startDate = ref.watch(selectedDateProvider);
     final catalogState = ref.watch(minorBodyCatalogProvider);
-    final settings = ref.watch(settingsProvider);
+    ref.watch(settingsProvider.select(
+      (s) => (s.limitingMagnitude, s.minimumAltitude),
+    ));
+    final settings = ref.read(settingsProvider);
 
     return initState.when(
       data: (_) => locState.when(

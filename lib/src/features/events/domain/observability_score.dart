@@ -30,8 +30,11 @@ class ObservabilityScore {
   /// Overall score 0–100.
   /// When weather is unavailable (`cloudScore == -1`), the total is computed
   /// from altitude + moon + twilight (out of 90) and scaled to 0–100.
-  /// When the sky is fully overcast (`cloudScore == 0`), the total is 0.
+  /// When the sky is fully overcast (`cloudScore == 0`), altitude is 0
+  /// (below horizon), or dark sky score is 0 (daylight), the total is 0.
   double get total {
+    if (altitudeScore == 0) return 0; // object below horizon / not visible
+    if (twilightScore == 0) return 0; // full daylight
     if (!hasWeather) {
       // No weather data — score out of 90 then scale to 100.
       final raw = altitudeScore + moonScore + twilightScore;

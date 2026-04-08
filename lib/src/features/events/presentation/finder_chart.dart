@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../ephemeris/application/ephemeris_provider.dart';
 import '../../ephemeris/data/ephemeris_service.dart';
 import '../../location/application/location_provider.dart';
+import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
 import '../domain/astro_event.dart';
 import '../domain/bright_star.dart';
@@ -110,6 +111,13 @@ class _FinderChartState extends ConsumerState<FinderChart> {
     final deepAsync = ref.watch(deepStarCatalogProvider);
     final constAsync = ref.watch(constellationLinesProvider);
     final boundsAsync = ref.watch(constellationBoundsProvider);
+    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final resolvedMode = themeMode == AppThemeMode.system
+        ? (MediaQuery.platformBrightnessOf(context) == Brightness.light
+            ? AppThemeMode.light
+            : AppThemeMode.dark)
+        : themeMode;
+    final chartColors = ChartColors.forTheme(resolvedMode);
     final event = widget.event;
 
     // Determine marker type.
@@ -202,6 +210,7 @@ class _FinderChartState extends ConsumerState<FinderChart> {
                   horizonPoints: horizonPts,
                   moonData: moonData,
                   targetLabel: event.targetName ?? event.title,
+                  colors: chartColors,
                 ),
               ),
             ),
@@ -276,9 +285,8 @@ class _FullscreenFinderChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.black,
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
