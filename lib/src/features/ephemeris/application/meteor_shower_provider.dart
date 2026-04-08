@@ -31,7 +31,8 @@ class MeteorShowerEventsNotifier
   @override
   AsyncValue<List<AstroEvent>> build() {
     final catalogState = ref.watch(meteorShowerCatalogProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
     return catalogState.when(
       data: (catalog) {
         _compute(catalog, startDate);
@@ -89,7 +90,7 @@ class MeteorShowerEventsNotifier
 
   Future<void> refresh() async {
     final catalog = ref.read(meteorShowerCatalogProvider).value;
-    if (catalog != null) _compute(catalog, ref.read(selectedDateProvider));
+    if (catalog != null) _compute(catalog, DateTime.now().toUtc());
   }
 
   static String _monthDay(DateTime dt) {

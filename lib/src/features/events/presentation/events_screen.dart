@@ -245,11 +245,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
     DateTime current,
   ) async {
     final eventDates = ref.read(eventDatesProvider);
+    final nextPerCategory = ref.read(nextEventPerCategoryProvider);
     final picked = await showDialog<DateTime>(
       context: context,
       builder: (_) => _EventDatePickerDialog(
         initialDate: current,
-        eventDates: eventDates,
+        eventCounts: eventDates,
+        nextPerCategory: nextPerCategory,
       ),
     );
     if (picked != null) {
@@ -443,14 +445,17 @@ class _NowSeparatorState extends State<_NowSeparator> {
   }
 }
 
-/// A date picker dialog that shows dots on dates that have events.
+/// A date picker dialog that shows event counts on dates and jump-to-next
+/// buttons per category.
 class _EventDatePickerDialog extends StatefulWidget {
   final DateTime initialDate;
-  final Set<DateTime> eventDates;
+  final Map<DateTime, int> eventCounts;
+  final Map<EventCategory, AstroEvent> nextPerCategory;
 
   const _EventDatePickerDialog({
     required this.initialDate,
-    required this.eventDates,
+    required this.eventCounts,
+    required this.nextPerCategory,
   });
 
   @override
@@ -552,7 +557,7 @@ class _EventDatePickerDialogState extends State<_EventDatePickerDialog> {
                       DateTime.utc(_displayYear, _displayMonth, dayNum);
                   final isSelected = date == _selected;
                   final isToday = date == todayDate;
-                  final hasEvent = widget.eventDates.contains(date);
+                  final count = widget.eventCounts[date] ?? 0;
 
                   return Expanded(
                     child: GestureDetector(
@@ -582,17 +587,17 @@ class _EventDatePickerDialogState extends State<_EventDatePickerDialog> {
                                     isToday ? FontWeight.bold : null,
                               ),
                             ),
-                            if (hasEvent)
+                            if (count > 0)
                               Positioned(
-                                bottom: 4,
-                                child: Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
+                                bottom: 2,
+                                child: Text(
+                                  '$count',
+                                  style: TextStyle(
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold,
                                     color: isSelected
                                         ? theme.colorScheme.onPrimary
                                         : theme.colorScheme.primary,
-                                    shape: BoxShape.circle,
                                   ),
                                 ),
                               ),
@@ -604,6 +609,35 @@ class _EventDatePickerDialogState extends State<_EventDatePickerDialog> {
                 }),
               );
             }),
+            // Jump-to-next section
+            if (widget.nextPerCategory.isNotEmpty) ...[
+              const Divider(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Jump to next…',
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: theme.colorScheme.outline)),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: widget.nextPerCategory.entries.map((entry) {
+                  final cat = entry.key;
+                  final event = entry.value;
+                  final dt = event.dateTimeUtc;
+                  final label =
+                      '${cat.displayName} · ${dt.day}/${dt.month}';
+                  return ActionChip(
+                    label: Text(label, style: const TextStyle(fontSize: 11)),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(
+                      DateTime.utc(dt.year, dt.month, dt.day),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

@@ -16,7 +16,7 @@ import '../domain/variable_star.dart';
 // ---------------------------------------------------------------------------
 
 /// How many days ahead to look for variable-star events.
-const _windowDays = 7;
+const _windowDays = 30;
 
 /// For very short-period stars (P < 1 day), cap at one event per star per day
 /// to avoid flooding the list with hundreds of δ Scuti pulsations.
@@ -47,7 +47,8 @@ class VariableStarEventsNotifier
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
     final catalogState = ref.watch(variableStarCatalogProvider);
     ref.watch(settingsProvider.select(
       (s) => (s.limitingMagnitude, s.minimumAltitude, s.useUtc),
@@ -176,7 +177,7 @@ class VariableStarEventsNotifier
     if (catalog == null) return;
     _compute(
       loc,
-      ref.read(selectedDateProvider),
+      DateTime.now().toUtc(),
       catalog,
       ref.read(settingsProvider),
     );

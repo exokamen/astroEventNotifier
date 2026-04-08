@@ -14,6 +14,7 @@ import '../../iss/application/iss_passes_provider.dart';
 import '../../location/application/location_provider.dart';
 import '../../variable_stars/application/variable_star_events_provider.dart';
 import '../../settings/application/settings_provider.dart';
+import '../../settings/domain/user_settings.dart';
 import '../../weather/application/weather_provider.dart';
 import '../domain/astro_event.dart';
 
@@ -75,15 +76,33 @@ final _aggregatedEventsProvider =
   return AsyncValue.data(all);
 });
 
-/// Set of UTC-midnight dates that have at least one event.
-/// Used by the date picker to show event-dot indicators.
-final eventDatesProvider = Provider<Set<DateTime>>((ref) {
+/// Map of UTC-midnight dates to the number of events on that date.
+/// Used by the date picker to show event-count indicators.
+final eventDatesProvider = Provider<Map<DateTime, int>>((ref) {
   final agg = ref.watch(_aggregatedEventsProvider);
   final events = agg.value ?? [];
-  return {
-    for (final e in events)
-      DateTime.utc(e.dateTimeUtc.year, e.dateTimeUtc.month, e.dateTimeUtc.day),
-  };
+  final counts = <DateTime, int>{};
+  for (final e in events) {
+    final key = DateTime.utc(
+        e.dateTimeUtc.year, e.dateTimeUtc.month, e.dateTimeUtc.day);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+});
+
+/// Next occurrence date per enabled category (earliest event after today).
+/// Used by the date picker for "Jump to next …" buttons.
+final nextEventPerCategoryProvider =
+    Provider<Map<EventCategory, AstroEvent>>((ref) {
+  final agg = ref.watch(_aggregatedEventsProvider);
+  final events = agg.value ?? [];
+  final now = DateTime.now().toUtc();
+  final result = <EventCategory, AstroEvent>{};
+  for (final e in events) {
+    if (e.dateTimeUtc.isBefore(now)) continue;
+    result.putIfAbsent(e.category, () => e);
+  }
+  return result;
 });
 
 /// Provides the aggregated list of upcoming astronomical events

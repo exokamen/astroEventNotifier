@@ -30,7 +30,8 @@ class IssPassesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
       (s) => (s.minimumAltitude, s.useUtc),
     ));
     final settings = ref.read(settingsProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
 
     return initState.when(
       data: (_) => locState.when(
@@ -100,7 +101,7 @@ class IssPassesNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   Future<void> refresh() async {
     final loc = ref.read(locationProvider).value;
     final settings = ref.read(settingsProvider);
-    if (loc != null) _compute(loc, settings, ref.read(selectedDateProvider));
+    if (loc != null) _compute(loc, settings, DateTime.now().toUtc());
   }
 
   static String _azToCardinal(double az) {

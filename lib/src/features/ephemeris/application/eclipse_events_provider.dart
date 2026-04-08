@@ -19,7 +19,8 @@ class EclipseEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
 
     return initState.when(
       data: (_) => locState.when(
@@ -123,7 +124,7 @@ class EclipseEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
 
   Future<void> refresh() async {
     final loc = ref.read(locationProvider).value;
-    if (loc != null) _compute(loc, ref.read(selectedDateProvider));
+    if (loc != null) _compute(loc, DateTime.now().toUtc());
   }
 
   static String _solarType(EclipseFlag flag) {

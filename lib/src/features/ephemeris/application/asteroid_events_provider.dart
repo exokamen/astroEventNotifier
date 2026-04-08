@@ -13,7 +13,7 @@ import '../domain/minor_body.dart';
 import 'ephemeris_provider.dart';
 
 /// How many days ahead to compute asteroid events.
-const _windowDays = 7;
+const _windowDays = 30;
 
 /// Sampling interval in hours for element-based asteroids.
 const _sampleHours = 2;
@@ -33,7 +33,8 @@ class AsteroidEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
     final catalogState = ref.watch(minorBodyCatalogProvider);
     ref.watch(settingsProvider.select(
       (s) => (s.limitingMagnitude, s.minimumAltitude),
@@ -239,7 +240,7 @@ class AsteroidEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
     if (loc != null) {
       _compute(
         loc,
-        ref.read(selectedDateProvider),
+        DateTime.now().toUtc(),
         ref.read(minorBodyCatalogProvider).value!,
         ref.read(settingsProvider),
       );

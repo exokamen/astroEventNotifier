@@ -12,7 +12,7 @@ import '../domain/minor_body.dart';
 import 'ephemeris_provider.dart';
 
 /// How many days ahead to compute comet visibility events.
-const _windowDays = 7;
+const _windowDays = 30;
 
 /// Sampling interval in hours when searching for the best viewing time.
 const _sampleHours = 2;
@@ -32,7 +32,8 @@ class CometEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
     final catalogState = ref.watch(minorBodyCatalogProvider);
     ref.watch(settingsProvider.select(
       (s) => (s.limitingMagnitude, s.minimumAltitude),
@@ -155,7 +156,7 @@ class CometEventsNotifier extends Notifier<AsyncValue<List<AstroEvent>>> {
       if (catalog != null) {
         _compute(
           loc,
-          ref.read(selectedDateProvider),
+          DateTime.now().toUtc(),
           catalog,
           ref.read(settingsProvider),
         );

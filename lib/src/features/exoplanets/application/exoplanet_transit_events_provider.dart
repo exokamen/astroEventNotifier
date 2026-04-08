@@ -16,7 +16,7 @@ import '../domain/exoplanet_target.dart';
 // ---------------------------------------------------------------------------
 
 /// How many days ahead to look for transits.
-const _windowDays = 7;
+const _windowDays = 30;
 
 /// Fixed offset from TDB to UTC in seconds.
 ///
@@ -55,7 +55,8 @@ class ExoplanetTransitEventsNotifier
   AsyncValue<List<AstroEvent>> build() {
     final initState = ref.watch(ephemerisInitProvider);
     final locState = ref.watch(locationProvider);
-    final startDate = ref.watch(selectedDateProvider);
+    ref.watch(selectedDateProvider); // retain dep for midnight rebuild
+    final startDate = DateTime.now().toUtc();
     final catalogState = ref.watch(exoplanetCatalogProvider);
     // Only rebuild when the settings fields we actually use change.
     ref.watch(settingsProvider.select(
@@ -251,7 +252,7 @@ class ExoplanetTransitEventsNotifier
     if (catalog == null) return;
     _compute(
       loc,
-      ref.read(selectedDateProvider),
+      DateTime.now().toUtc(),
       catalog,
       ref.read(settingsProvider),
     );
