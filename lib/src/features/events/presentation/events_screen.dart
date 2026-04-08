@@ -671,7 +671,8 @@ class _EventCard extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: Icon(
-                  _weatherIcon(weatherAtEvent.cloudCoverPct),
+                  _weatherIcon(weatherAtEvent.cloudCoverPct,
+                      isDaytime: event.observabilityScore?.twilightScore == 0),
                   size: 16,
                   color: _weatherColor(weatherAtEvent.cloudCoverPct),
                 ),
@@ -736,8 +737,8 @@ class _EventCard extends ConsumerWidget {
     return CircleAvatar(child: Icon(icon, size: 18));
   }
 
-  static IconData _weatherIcon(int cloudPct) {
-    if (cloudPct <= 25) return Icons.wb_sunny;
+  static IconData _weatherIcon(int cloudPct, {bool isDaytime = false}) {
+    if (cloudPct <= 25) return isDaytime ? Icons.wb_sunny : Icons.brightness_2;
     if (cloudPct <= 75) return Icons.cloud_queue;
     return Icons.cloud;
   }
