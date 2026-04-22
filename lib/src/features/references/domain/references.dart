@@ -26,6 +26,12 @@ const _claretBloemen = Reference(
   note: 'Limb-darkening coefficients',
 );
 
+const _eastmanSiverdGaudi = Reference(
+  'Eastman, Siverd & Gaudi (2010), PASP 122, 935',
+  url: 'https://doi.org/10.1086/655938',
+  note: 'BJD_TDB and HJD timing conversions used by the Time calculator',
+);
+
 // ---------------------------------------------------------------------------
 // Star catalogs
 // ---------------------------------------------------------------------------
@@ -171,7 +177,7 @@ List<Reference> referencesForAlertType(AlertType type) {
 
 /// All references the app uses, for an "About" screen.
 const allReferences = <(String, List<Reference>)>[
-  ('Scientific Papers', [_mandelAgol, _claretBloemen]),
+  ('Scientific Papers', [_mandelAgol, _claretBloemen, _eastmanSiverdGaudi]),
   ('Ephemeris & Orbital Mechanics', [_swissEphemeris, _sgp4]),
   ('Star Catalogs', [_hipparcos, _gcvs, _aavsoVsx, _d3Celestial]),
   ('Exoplanet Data', [_nasaExoplanetArchive]),

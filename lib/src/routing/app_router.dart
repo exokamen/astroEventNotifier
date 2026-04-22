@@ -10,10 +10,12 @@ import '../features/events/domain/astro_event.dart';
 import '../features/events/presentation/event_detail_screen.dart';
 import '../features/events/presentation/events_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/time/presentation/time_screen.dart';
 
 final _shellNavigatorKeys = [
   GlobalKey<NavigatorState>(debugLabel: 'events'),
   GlobalKey<NavigatorState>(debugLabel: 'alerts'),
+  GlobalKey<NavigatorState>(debugLabel: 'time'),
   GlobalKey<NavigatorState>(debugLabel: 'settings'),
 ];
 
@@ -65,6 +67,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             navigatorKey: _shellNavigatorKeys[2],
+            routes: [
+              GoRoute(
+                path: '/time',
+                name: 'time',
+                builder: (context, state) => const TimeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            navigatorKey: _shellNavigatorKeys[3],
             routes: [
               GoRoute(
                 path: '/settings',
@@ -119,6 +131,11 @@ class AppShell extends ConsumerWidget {
                   )
                 : const Icon(Icons.notifications_active),
             label: 'Alerts',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.schedule_outlined),
+            selectedIcon: Icon(Icons.schedule),
+            label: 'Time',
           ),
           const NavigationDestination(
             icon: Icon(Icons.settings_outlined),
