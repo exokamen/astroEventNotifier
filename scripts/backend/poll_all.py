@@ -1,6 +1,6 @@
 """Main entry point for the StarGAZER transient-alert polling backend.
 
-Called by a GitHub Actions scheduled workflow every 30 minutes.
+Called by a GitHub Actions scheduled workflow every 60 minutes.
 Runs GCN (notices + classic text + circulars), ALeRCE, and NOAA pollers
 concurrently to minimise wall-clock time.
 

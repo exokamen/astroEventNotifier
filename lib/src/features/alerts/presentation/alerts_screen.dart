@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../ephemeris/presentation/moon_phase_icon.dart';
 import '../../settings/application/settings_provider.dart';
+import '../../settings/domain/user_settings.dart';
 import '../application/alerts_provider.dart';
 import '../domain/alert_type.dart';
 import '../domain/transient_alert.dart';
@@ -18,6 +19,19 @@ class AlertsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(
+            Icons.visibility,
+            color: ref.watch(settingsProvider.select((s) => s.themeMode)) ==
+                    AppThemeMode.observatory
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
+          tooltip: 'Toggle observatory mode',
+          onPressed: () {
+            ref.read(settingsProvider.notifier).toggleObservatoryTheme();
+          },
+        ),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

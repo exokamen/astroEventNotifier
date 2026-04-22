@@ -20,11 +20,14 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _locationTileController = ExpansibleController();
   final _locationTileKey = GlobalKey();
+  final _dataUpdatesTileController = ExpansibleController();
+  final _dataUpdatesTileKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final shouldExpandLocation = ref.watch(expandLocationProvider);
+    final shouldExpandDataUpdates = ref.watch(expandDataUpdatesProvider);
 
     if (shouldExpandLocation) {
       // Reset flag first (via microtask to avoid modifying provider during build).
@@ -35,6 +38,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           if (!mounted) return;
           _locationTileController.expand();
           final ctx = _locationTileKey.currentContext;
+          if (ctx != null) {
+            Scrollable.ensureVisible(ctx,
+                duration: const Duration(milliseconds: 300));
+          }
+        });
+      });
+    }
+
+    if (shouldExpandDataUpdates) {
+      Future.microtask(
+          () => ref.read(expandDataUpdatesProvider.notifier).reset());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _dataUpdatesTileController.expand();
+          final ctx = _dataUpdatesTileKey.currentContext;
           if (ctx != null) {
             Scrollable.ensureVisible(ctx,
                 duration: const Duration(milliseconds: 300));
@@ -283,6 +302,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // ── Data & Updates ─────────────────────────────────────
           ExpansionTile(
+            key: _dataUpdatesTileKey,
+            controller: _dataUpdatesTileController,
             leading: const Icon(Icons.cloud_sync),
             title: const Text('Data & Updates'),
             children: [

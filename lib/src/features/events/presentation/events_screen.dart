@@ -84,12 +84,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
           ),
           tooltip: 'Toggle observatory mode',
           onPressed: () {
-            final current = ref.read(settingsProvider).themeMode;
-            ref.read(settingsProvider.notifier).setThemeMode(
-              current == AppThemeMode.observatory
-                  ? AppThemeMode.system
-                  : AppThemeMode.observatory,
-            );
+            ref.read(settingsProvider.notifier).toggleObservatoryTheme();
           },
         ),
         title: GestureDetector(
@@ -309,31 +304,37 @@ class _StaleBanner extends ConsumerWidget {
     return freshnessAsync.when(
       data: (freshness) {
         final days = freshness.oldestStaleDays;
-        // Only show the banner when data is genuinely old (> 7 days).
-        if (days == null || days <= 7) return const SizedBox.shrink();
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          color: Theme.of(context).colorScheme.tertiaryContainer,
-          child: Row(
-            children: [
-              Icon(
-                Icons.update,
-                size: 14,
-                color: Theme.of(context).colorScheme.onTertiaryContainer,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Catalog data is $days ${days == 1 ? 'day' : 'days'} old',
-                  style: TextStyle(
-                    color:
-                        Theme.of(context).colorScheme.onTertiaryContainer,
-                    fontSize: 12,
+        // Step 55: show only when stale by >10 days and make it actionable.
+        if (days == null || days <= 10) return const SizedBox.shrink();
+        return InkWell(
+          onTap: () {
+            ref.read(expandDataUpdatesProvider.notifier).request();
+            context.go('/settings');
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            color: Theme.of(context).colorScheme.tertiaryContainer,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.update,
+                  size: 14,
+                  color: Theme.of(context).colorScheme.onTertiaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Catalog data is $days ${days == 1 ? 'day' : 'days'} old • tap to open Data & Updates',
+                    style: TextStyle(
+                      color:
+                          Theme.of(context).colorScheme.onTertiaryContainer,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -845,7 +846,18 @@ class _EventCard extends ConsumerWidget {
                 } else {
                   icon = Icons.star_border;
                 }
-                return Icon(icon, size: 14, color: Colors.white70);
+                final isLight = Theme.of(context).brightness == Brightness.light;
+                final fillColor = isLight
+                    ? const Color(0xFFB26A00)
+                    : Theme.of(context).colorScheme.tertiary;
+                final outlineColor = isLight
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : Theme.of(context).colorScheme.tertiary;
+                return Icon(
+                  icon,
+                  size: 14,
+                  color: icon == Icons.star_border ? outlineColor : fillColor,
+                );
               }),
           ],
         ),

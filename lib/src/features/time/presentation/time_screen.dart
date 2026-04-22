@@ -6,6 +6,8 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../ephemeris/application/ephemeris_provider.dart';
 import '../../location/application/location_provider.dart';
 import '../../location/domain/geo_location.dart';
+import '../../settings/application/settings_provider.dart';
+import '../../settings/domain/user_settings.dart';
 import '../data/time_calculator_service.dart';
 
 class TimeScreen extends ConsumerStatefulWidget {
@@ -127,7 +129,22 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
     final location = ref.watch(locationProvider).asData?.value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Time')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(
+            Icons.visibility,
+            color: ref.watch(settingsProvider.select((s) => s.themeMode)) ==
+                    AppThemeMode.observatory
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
+          tooltip: 'Toggle observatory mode',
+          onPressed: () {
+            ref.read(settingsProvider.notifier).toggleObservatoryTheme();
+          },
+        ),
+        title: const Text('Time'),
+      ),
       body: initState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text('Ephemeris init failed: $error')),

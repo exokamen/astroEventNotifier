@@ -18,6 +18,21 @@ class ExpandLocationNotifier extends Notifier<bool> {
   void reset() => state = false;
 }
 
+/// Set to `true` to auto-expand the Data & Updates accordion next time
+/// Settings is visible. Automatically reset to `false` after expanding.
+final expandDataUpdatesProvider =
+    NotifierProvider<ExpandDataUpdatesNotifier, bool>(
+  ExpandDataUpdatesNotifier.new,
+);
+
+class ExpandDataUpdatesNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+  void reset() => state = false;
+}
+
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   final box = Hive.box('settings');
   return SettingsRepository(box);
@@ -140,7 +155,30 @@ class SettingsNotifier extends Notifier<UserSettings> {
   /// Update the visual theme (dark, light, observatory).
   Future<void> setThemeMode(AppThemeMode mode) async {
     final repo = ref.read(settingsRepositoryProvider);
-    state = state.copyWith(themeMode: mode);
+    if (mode == AppThemeMode.observatory) {
+      final remembered = state.themeMode == AppThemeMode.observatory
+          ? state.lastNonObservatoryThemeMode
+          : state.themeMode;
+      state = state.copyWith(
+        themeMode: AppThemeMode.observatory,
+        lastNonObservatoryThemeMode: remembered,
+      );
+    } else {
+      state = state.copyWith(
+        themeMode: mode,
+        lastNonObservatoryThemeMode: mode,
+      );
+    }
     await repo.save(state);
+  }
+
+  /// Quick-toggle observatory mode while preserving the prior non-observatory
+  /// mode (system/light/dark).
+  Future<void> toggleObservatoryTheme() async {
+    if (state.themeMode == AppThemeMode.observatory) {
+      await setThemeMode(state.lastNonObservatoryThemeMode);
+      return;
+    }
+    await setThemeMode(AppThemeMode.observatory);
   }
 }

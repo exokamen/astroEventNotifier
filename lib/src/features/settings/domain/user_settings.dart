@@ -72,6 +72,9 @@ class UserSettings {
   /// Visual theme: dark (default), light, or observatory (red-only).
   final AppThemeMode themeMode;
 
+  /// Remembers the user's non-observatory mode so quick toggle can restore it.
+  final AppThemeMode lastNonObservatoryThemeMode;
+
   const UserSettings({
     this.enabledCategories = const {
       EventCategory.meteorShowers,
@@ -104,6 +107,7 @@ class UserSettings {
     },
     this.alertMagnitudeThreshold,
     this.themeMode = AppThemeMode.system,
+    this.lastNonObservatoryThemeMode = AppThemeMode.system,
   });
 
   UserSettings copyWith({
@@ -119,6 +123,7 @@ class UserSettings {
     Set<AlertType>? enabledAlertTypes,
     double? Function()? alertMagnitudeThreshold,
     AppThemeMode? themeMode,
+    AppThemeMode? lastNonObservatoryThemeMode,
   }) {
     return UserSettings(
       enabledCategories: enabledCategories ?? this.enabledCategories,
@@ -138,6 +143,8 @@ class UserSettings {
           ? alertMagnitudeThreshold()
           : this.alertMagnitudeThreshold,
       themeMode: themeMode ?? this.themeMode,
+      lastNonObservatoryThemeMode:
+          lastNonObservatoryThemeMode ?? this.lastNonObservatoryThemeMode,
     );
   }
 
@@ -160,6 +167,7 @@ class UserSettings {
             enabledAlertTypes.map((t) => t.name).toList(),
         'alertMagnitudeThreshold': alertMagnitudeThreshold,
         'themeMode': themeMode.name,
+        'lastNonObservatoryThemeMode': lastNonObservatoryThemeMode.name,
       };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) {
@@ -217,6 +225,8 @@ class UserSettings {
       alertMagnitudeThreshold:
           (json['alertMagnitudeThreshold'] as num?)?.toDouble(),
       themeMode: _parseThemeMode(json['themeMode'] as String?),
+      lastNonObservatoryThemeMode:
+          _parseThemeMode(json['lastNonObservatoryThemeMode'] as String?),
     );
   }
 

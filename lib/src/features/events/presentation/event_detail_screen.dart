@@ -434,7 +434,18 @@ class _ObservabilityBreakdown extends StatelessWidget {
               } else {
                 icon = Icons.star_border;
               }
-              return Icon(icon, size: 20, color: Theme.of(context).colorScheme.tertiary);
+              final isLight = Theme.of(context).brightness == Brightness.light;
+              final fillColor = isLight
+                  ? const Color(0xFFB26A00)
+                  : Theme.of(context).colorScheme.tertiary;
+              final outlineColor = isLight
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : Theme.of(context).colorScheme.tertiary;
+              return Icon(
+                icon,
+                size: 20,
+                color: icon == Icons.star_border ? outlineColor : fillColor,
+              );
             }),
             const SizedBox(width: 8),
             Text(

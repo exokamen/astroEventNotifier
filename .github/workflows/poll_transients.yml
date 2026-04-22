@@ -3,7 +3,7 @@ name: Poll Transient Alerts
 on:
   schedule:
     # Every 60 minutes — optimised single-cycle runs (~1-2 min each).
-    # Budget: ~744 runs × ~1.5 min ≈ 558 min/month (within 2000 free tier).
+    # Budget: ~744 runs × ~1.5 min ≈ 1116 min/month (within 2000 free tier).
     - cron: '0 * * * *'
   workflow_dispatch: # Allow manual triggering for testing.
 
