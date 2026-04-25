@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../custom_targets/application/custom_targets_provider.dart';
@@ -15,6 +16,7 @@ import '../domain/observability_score.dart';
 import 'altitude_chart.dart';
 import 'finder_chart.dart';
 import '../../references/domain/references.dart';
+import '../../time/application/time_coordinate_provider.dart';
 
 /// Full-detail view for a single astronomical event, including a finder chart.
 class EventDetailScreen extends ConsumerWidget {
@@ -32,7 +34,22 @@ class EventDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         leading: const BackButton(),
         title: Text(event.title),
-        actions: [
+      actions: [
+          if (event.raDeg != null && event.decDeg != null)
+            IconButton(
+              icon: const Icon(Icons.schedule),
+              tooltip: 'Use in Time Calculator',
+              onPressed: () {
+                ref
+                    .read(timeCoordinateTargetProvider.notifier)
+                    .select(TimeCoordTarget(
+                  name: event.targetName ?? event.title,
+                  raDeg: event.raDeg!,
+                  decDeg: event.decDeg!,
+                ));
+                context.go('/time');
+              },
+            ),
           if (event.category == EventCategory.customTargets)
             IconButton(
               icon: const Icon(Icons.delete),

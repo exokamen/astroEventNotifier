@@ -90,6 +90,17 @@ final eventDatesProvider = Provider<Map<DateTime, int>>((ref) {
   return counts;
 });
 
+/// All events (across all dates) that have sky coordinates (RA/Dec).
+/// Used by the Time calculator's target picker.
+final eventsWithCoordsProvider = Provider<AsyncValue<List<AstroEvent>>>((ref) {
+  final agg = ref.watch(_aggregatedEventsProvider);
+  return agg.whenData(
+    (events) => events
+        .where((e) => e.raDeg != null && e.decDeg != null)
+        .toList(),
+  );
+});
+
 /// Next occurrence date per enabled category (earliest event after today).
 /// Used by the date picker for "Jump to next …" buttons.
 final nextEventPerCategoryProvider =

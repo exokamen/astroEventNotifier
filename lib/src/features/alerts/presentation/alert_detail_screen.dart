@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../ephemeris/application/ephemeris_provider.dart';
@@ -15,6 +16,7 @@ import '../../weather/domain/hourly_weather.dart';
 import '../domain/alert_type.dart';
 import '../domain/transient_alert.dart';
 import '../../references/domain/references.dart';
+import '../../time/application/time_coordinate_provider.dart';
 
 /// Full-detail view for a transient alert, visually consistent with
 /// [EventDetailScreen]. Shows finder chart, coordinates, magnitude,
@@ -107,6 +109,23 @@ class AlertDetailScreen extends ConsumerWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          if (hasCoords)
+            IconButton(
+              icon: const Icon(Icons.schedule),
+              tooltip: 'Use in Time Calculator',
+              onPressed: () {
+                ref
+                    .read(timeCoordinateTargetProvider.notifier)
+                    .select(TimeCoordTarget(
+                  name: _shortTargetName(alert),
+                  raDeg: alert.raDeg!,
+                  decDeg: alert.decDeg!,
+                ));
+                context.go('/time');
+              },
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

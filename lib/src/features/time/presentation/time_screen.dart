@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest_10y.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../alerts/application/alerts_provider.dart';
+import '../../alerts/domain/transient_alert.dart';
 import '../../ephemeris/application/ephemeris_provider.dart';
+import '../../events/application/events_provider.dart';
+import '../../events/domain/astro_event.dart';
 import '../../location/application/location_provider.dart';
 import '../../location/domain/geo_location.dart';
 import '../../settings/application/settings_provider.dart';
 import '../../settings/domain/user_settings.dart';
+import '../application/time_coordinate_provider.dart';
 import '../data/time_calculator_service.dart';
 
 class TimeScreen extends ConsumerStatefulWidget {
@@ -33,6 +38,7 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
   TimeOfDay _selectedTime = TimeOfDay.now();
   TimeCalculationResult? _result;
   String? _errorText;
+  String? _selectedTargetName;
 
   @override
   void initState() {
@@ -46,6 +52,16 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
     _raController.dispose();
     _decController.dispose();
     super.dispose();
+  }
+
+  void _applyTarget(TimeCoordTarget target) {
+    setState(() {
+      _raController.text =
+          target.raHours.toStringAsFixed(6);
+      _decController.text =
+          target.decDeg.toStringAsFixed(6);
+      _selectedTargetName = target.name;
+    });
   }
 
   Future<void> _pickDate() async {
@@ -125,6 +141,11 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Auto-fill when another screen sets a coordinate target.
+    ref.listen<TimeCoordTarget?>(timeCoordinateTargetProvider, (_, next) {
+      if (next != null) _applyTarget(next);
+    });
+
     final initState = ref.watch(ephemerisInitProvider);
     final location = ref.watch(locationProvider).asData?.value;
 
@@ -212,6 +233,39 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
                         );
                       },
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final target = await showModalBottomSheet<TimeCoordTarget>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => const _TargetPickerSheet(),
+                        );
+                        if (target != null) {
+                          ref
+                              .read(timeCoordinateTargetProvider.notifier)
+                              .select(target);
+                        }
+                      },
+                      icon: const Icon(Icons.my_location),
+                      label: const Text('Pick target from events / alerts'),
+                    ),
+                    if (_selectedTargetName != null) ...[
+                      const SizedBox(height: 8),
+                      Chip(
+                        avatar: const Icon(Icons.stars, size: 16),
+                        label: Text(
+                          _selectedTargetName!,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onDeleted: () {
+                          ref
+                              .read(timeCoordinateTargetProvider.notifier)
+                              .select(null);
+                          setState(() => _selectedTargetName = null);
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -345,6 +399,223 @@ class _ResultRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Target picker — bottom sheet listing events and alerts that have RA/Dec.
+// ---------------------------------------------------------------------------
+
+class _TargetPickerSheet extends ConsumerStatefulWidget {
+  const _TargetPickerSheet();
+
+  @override
+  ConsumerState<_TargetPickerSheet> createState() => _TargetPickerSheetState();
+}
+
+class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eventsAsync = ref.watch(eventsWithCoordsProvider);
+    final allAlerts = ref.watch(alertsProvider);
+
+    final events = eventsAsync.value ?? [];
+    final alertsWithCoords = allAlerts
+        .where((a) => a.raDeg != null && a.decDeg != null)
+        .toList();
+
+    List<AstroEvent> filteredEvents = events;
+    List<TransientAlert> filteredAlerts = alertsWithCoords;
+    if (_query.isNotEmpty) {
+      final q = _query.toLowerCase();
+      filteredEvents = events
+          .where((e) =>
+              (e.targetName ?? e.title).toLowerCase().contains(q))
+          .toList();
+      filteredAlerts = alertsWithCoords
+          .where((a) => a.title.toLowerCase().contains(q))
+          .toList();
+    }
+
+    final hasContent =
+        filteredEvents.isNotEmpty || filteredAlerts.isNotEmpty;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      minChildSize: 0.35,
+      maxChildSize: 0.92,
+      builder: (context, scrollController) {
+        return Column(
+          children: [
+            // --- Handle ---
+            const SizedBox(height: 8),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Pick target',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            // --- Search ---
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: TextField(
+                controller: _searchController,
+                decoration: const InputDecoration(
+                  hintText: 'Search by name…',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() => _query = v.trim()),
+              ),
+            ),
+            const Divider(height: 1),
+            // --- List ---
+            Expanded(
+              child: eventsAsync.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : !hasContent
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              _query.isEmpty
+                                  ? 'No events or alerts with sky coordinates yet.'
+                                  : 'No results for "$_query".',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outline),
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          controller: scrollController,
+                          children: [
+                            if (filteredEvents.isNotEmpty) ...[
+                              _PickerSectionHeader('Events (${filteredEvents.length})'),
+                              for (final e in filteredEvents)
+                                _EventTile(event: e),
+                            ],
+                            if (filteredAlerts.isNotEmpty) ...[
+                              _PickerSectionHeader(
+                                  'Alerts (${filteredAlerts.length})'),
+                              for (final a in filteredAlerts)
+                                _AlertTile(alert: a),
+                            ],
+                            const SizedBox(height: 24),
+                          ],
+                        ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PickerSectionHeader extends StatelessWidget {
+  final String title;
+  const _PickerSectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+      ),
+    );
+  }
+}
+
+class _EventTile extends ConsumerWidget {
+  final AstroEvent event;
+  const _EventTile({required this.event});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = event.targetName ?? event.title;
+    final raH = event.raDeg! / 15.0;
+    final subtitle =
+        'RA ${raH.toStringAsFixed(4)}h  Dec ${event.decDeg!.toStringAsFixed(4)}°';
+
+    return ListTile(
+      leading: const Icon(Icons.star_outline),
+      title: Text(name, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      onTap: () {
+        Navigator.of(context).pop(
+          TimeCoordTarget(
+            name: name,
+            raDeg: event.raDeg!,
+            decDeg: event.decDeg!,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AlertTile extends ConsumerWidget {
+  final TransientAlert alert;
+  const _AlertTile({required this.alert});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final raH = alert.raDeg! / 15.0;
+    final subtitle =
+        'RA ${raH.toStringAsFixed(4)}h  Dec ${alert.decDeg!.toStringAsFixed(4)}°';
+
+    return ListTile(
+      leading: const Icon(Icons.notifications_outlined),
+      title: Text(alert.title, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      onTap: () {
+        Navigator.of(context).pop(
+          TimeCoordTarget(
+            name: alert.title,
+            raDeg: alert.raDeg!,
+            decDeg: alert.decDeg!,
+          ),
+        );
+      },
     );
   }
 }
